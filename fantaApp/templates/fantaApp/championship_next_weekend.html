@@ -89,12 +89,7 @@
             {% endif %}
 
             {% if s.has_started %}
-              {% if s.results_url_name %}
-                <a href="{% url s.results_url_name championship.id next_weekend.weekend.id s.event.id %}?from=play" class="btn-secondary shrink-0">Risultati</a>
-              {% elif current_championship_player %}
-                {# Le Qualifiche Sprint non hanno ancora la pagina dei risultati (#197) #}
-                <a href="{% url s.url_name championship.id next_weekend.weekend.id s.event.id %}?from=play" class="btn-secondary shrink-0">Rivedi</a>
-              {% endif %}
+              <a href="{% url s.results_url_name championship.id next_weekend.weekend.id s.event.id %}?from=play" class="btn-secondary shrink-0">Risultati</a>
               {# Scelte di tutti nella stessa sessione (#285), per chi gioca o gestisce il campionato #}
               {% if s.all_choices_url %}
                 <a href="{{ s.all_choices_url }}" class="btn-secondary shrink-0">Scelte di tutti</a>
