@@ -921,7 +921,7 @@ _SESSION_SPECS = (
         "sprint",
         "Qualifiche Sprint",
         "sprint_race_qualifying_choice",
-        None,
+        "sprint_race_qualifying_results",
     ),
     ("races", "sprint", "Sprint", "sprint_race_choice", "sprint_race_results"),
     (
