@@ -9,7 +9,15 @@
 {% include "fantaApp/_breadcrumb.html" %}
 
 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-  <h2 class="heading">{{ weekend.event_name }} · <span class="text-warn">Sprint</span></h2>
+  <div class="flex flex-wrap items-center gap-3">
+    <h2 class="heading">{{ weekend.event_name }} · <span class="text-warn">Sprint</span></h2>
+    {# Sessione già conclusa del weekend (#199): ombreggiato finché mancano i risultati #}
+    {% if sprint_qualifying_results.available %}
+      <a href="{{ sprint_qualifying_results.url }}" class="btn-secondary !px-3 !py-1.5 text-sm">Risultati Qualifiche Sprint</a>
+    {% elif sprint_qualifying_results %}
+      <span class="btn-secondary !px-3 !py-1.5 text-sm" aria-disabled="true" title="Risultati delle Qualifiche Sprint non ancora pubblicati">Risultati Qualifiche Sprint</span>
+    {% endif %}
+  </div>
   <div class="flex flex-wrap items-center gap-2">
     <span class="badge-muted">Fantamilioni spendibili: <strong class="ml-1">{{ spendable_credit }}</strong></span>
     {% if reserved_credit %}<span class="badge-warn">{{ reserved_credit }} FM prenotati su altre Sprint future</span>{% endif %}

@@ -401,6 +401,17 @@ def sprint_race_choice(request, championship_id, weekend_id, event_id):
         "weekend": weekend,
         "breadcrumb": _breadcrumb(request, champ, weekend, "Sprint"),
         "event": race,
+        # Le Qualifiche Sprint sono già corse: dalla scelta si vedono i loro
+        # risultati (#199).
+        "sprint_qualifying_results": sprint_qualifying
+        and {
+            "url": reverse(
+                "sprint_race_qualifying_results",
+                args=[champ.pk, weekend.pk, sprint_qualifying.pk],
+            )
+            + _origin_query(request),
+            "available": sprint_qualifying.qualifying_entries.exists(),
+        },
         "driver_options": driver_options,
         "sprint_qualifying_bonus": sprint_qualifying_bonus,
         "existing_choices": existing_choices,

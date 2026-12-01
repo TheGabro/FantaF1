@@ -4171,7 +4171,8 @@ class GrandPrixChoiceAccessTests(WeekendPagesFixture, TestCase):
 @override_settings(STORAGES=TEST_STORAGES)
 class SprintChoiceAccessTests(WeekendPagesFixture, TestCase):
     """Scelta della Sprint: dopo il via porta ai risultati (#185), senza griglia
-    rimanda al weekend (#190)."""
+    rimanda al weekend (#190), ha il pulsante dei risultati delle Qualifiche
+    Sprint (#199)."""
 
     def setUp(self):
         super().setUp()
@@ -4182,6 +4183,26 @@ class SprintChoiceAccessTests(WeekendPagesFixture, TestCase):
             "sprint_race_results", args=[c, w, self.sprint_race.id]
         )
         self.weekend_url = reverse("weekend_details", args=[c, w])
+        self.sprint_qualifying_results_url = reverse(
+            "sprint_race_qualifying_results", args=[c, w, self.sprint_qualifying.id]
+        )
+
+    def test_links_to_the_sprint_qualifying_results(self):
+        response = self.client.get(f"{self.url}?from=play")
+
+        self.assertContains(
+            response, f'href="{self.sprint_qualifying_results_url}?from=play"'
+        )
+        self.assertContains(response, "Risultati Qualifiche Sprint")
+
+    def test_sprint_qualifying_results_button_is_greyed_out_without_results(self):
+        self.sprint_qualifying.qualifying_entries.all().delete()
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, f'href="{self.sprint_qualifying_results_url}')
+        self.assertContains(response, 'aria-disabled="true"')
+        self.assertContains(response, "Risultati Qualifiche Sprint")
 
     def _start_sprint(self):
         self.sprint_weekend.sprint_start = timezone.now() - timedelta(minutes=5)
