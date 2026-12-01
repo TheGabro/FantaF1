@@ -707,6 +707,7 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
     )
     drivers_avail.sort(key=lambda driver: driver.team.name)
 
+    sprint_qualifying = weekend.qualifyings.filter(type="sprint").first()
     context = {
         "championship": champ,
         "weekend": weekend,
@@ -716,7 +717,17 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
         "slot_limits": slot_limits,
         "existing": existing,  # dict slot -> choice
         "drivers": drivers_avail,  # per i select ancora vuoti
-        # La Sprint è già corsa: dalla scelta si vedono i suoi risultati (#200).
+        # Qualifiche Sprint e Sprint sono già corse: dalla scelta si vedono i
+        # loro risultati (#200).
+        "sprint_qualifying_results": sprint_qualifying
+        and {
+            "url": reverse(
+                "sprint_race_qualifying_results",
+                args=[champ.pk, weekend.pk, sprint_qualifying.pk],
+            )
+            + _origin_query(request),
+            "available": sprint_qualifying.qualifying_entries.exists(),
+        },
         "sprint_results": _results_button(
             request, champ, weekend, weekend.races.filter(type="sprint").first()
         ),

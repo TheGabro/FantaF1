@@ -4375,7 +4375,8 @@ class SaturdayQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
 @override_settings(STORAGES=TEST_STORAGES)
 class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
     """#187: dopo il via la qualifica a slot dei weekend sprint porta ai risultati;
-    #200: pulsante «Risultati Sprint», la Sprint è già corsa."""
+    #200: pulsanti «Risultati Qualifiche Sprint» e «Risultati Sprint», le due
+    sessioni sono già corse."""
 
     def setUp(self):
         super().setUp()
@@ -4389,6 +4390,9 @@ class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
         self.results_url = reverse("race_qualifying_results", args=[c, w, q])
         self.sprint_results_url = reverse(
             "sprint_race_results", args=[c, w, self.sprint_race.id]
+        )
+        self.sprint_qualifying_results_url = reverse(
+            "sprint_race_qualifying_results", args=[c, w, self.sprint_qualifying.id]
         )
 
     def _start(self):
@@ -4425,6 +4429,29 @@ class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
 
         self.assertNotContains(response, f'href="{self.sprint_results_url}"')
         self.assertContains(response, 'aria-disabled="true"')
+
+    def test_links_to_the_sprint_qualifying_results(self):
+        response = self.client.get(f"{self.url}?from=play")
+
+        self.assertContains(
+            response, f'href="{self.sprint_qualifying_results_url}?from=play"'
+        )
+        # Le Qualifiche Sprint (venerdì) vengono prima della Sprint (sabato).
+        html = response.content.decode()
+        self.assertLess(
+            html.index("Risultati Qualifiche Sprint"),
+            html.index("Risultati Sprint<"),
+        )
+
+    def test_sprint_qualifying_results_button_is_greyed_out_without_results(self):
+        self.sprint_qualifying.qualifying_entries.all().delete()
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, f'href="{self.sprint_qualifying_results_url}')
+        self.assertContains(response, 'aria-disabled="true"', count=1)
+        # La Sprint ha i risultati: il suo pulsante resta attivo.
+        self.assertContains(response, f'href="{self.sprint_results_url}"')
 
 
 @override_settings(STORAGES=TEST_STORAGES)
