@@ -7968,3 +7968,82 @@ class SprintStandingsTieBreakersTests(WeekendPagesFixture, TestCase):
         self.assertEqual(rows[0]["values"]["sprint_qualifying_choices"], "1")
         self.assertContains(response, "Qualifiche Sprint")
         self.assertContains(response, "A parità di punti")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class QualifyingStandingsTieBreakersTests(WeekendPagesFixture, TestCase):
+    """#169: qualifying standings by ∂, then the general tie-breakers.
+    «Giocatore» enrolled first."""
+
+    def setUp(self):
+        super().setUp()
+        self.me = ChampionshipPlayer.objects.get(user=self.user)
+        self.other = ChampionshipPlayer.objects.create(
+            user=get_user_model().objects.create_user(
+                username="bruno", email="bruno@example.com", password="pw123456!"
+            ),
+            championship=self.championship,
+            league=self.league,
+            player_name="bruno",
+        )
+
+    def _ranked(self):
+        return [
+            player.player_name
+            for player, _ in standings.rank_qualifying_players(
+                ChampionshipPlayer.objects.filter(championship=self.championship)
+            )
+        ]
+
+    def _gp(self, player, points):
+        PlayerRaceResult.objects.create(
+            player=player,
+            race=self.regular_race,
+            credit_spent=0,
+            fia_points=0,
+            total_points=points,
+        )
+
+    def test_qualifying_points_come_first_not_the_general_points(self):
+        ChampionshipPlayer.objects.filter(id=self.me.id).update(total_score=100)
+        PlayerQualifyingResult.objects.create(
+            player=self.other, qualifying=self.regular_qualifying, qualifying_points=10
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_fewer_sucate(self):
+        self._gp(self.me, rules.SUCATA_POINTS)
+        self._gp(self.other, rules.SUCATA_POINTS + 1)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_more_magate(self):
+        self._gp(self.me, rules.MAGATA_POINTS - 1)
+        self._gp(self.other, rules.MAGATA_POINTS)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_more_credits_left(self):
+        ChampionshipPlayer.objects.filter(id=self.other.id).update(
+            available_credit=self.me.available_credit + 1
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_enrollment_order(self):
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_page_follows_the_order(self):
+        self._gp(self.me, rules.SUCATA_POINTS)
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("championship_qualifying_standings", args=[self.championship.id])
+        )
+
+        self.assertEqual(
+            [row["player"].player_name for row in response.context["standings_rows"]],
+            ["bruno", "Giocatore"],
+        )
+        self.assertContains(response, "A parità di punti")
