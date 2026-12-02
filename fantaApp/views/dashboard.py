@@ -700,7 +700,9 @@ def championship_sprint_standings(request, championship_id):
                 "fia_points": _number(stats["fia_points"]),
                 "bonus": _number(stats["bonus"]),
                 "races": _number(stats["races"]),
+                "sprint_qualifying_choices": _number(stats["sprint_qualifying_choices"]),
                 "spent": _number(stats["spent"]),
+                "credit_left": _number(player.available_credit),
             },
         }
         for player, stats in standings.rank_sprint_players(players)
@@ -730,13 +732,24 @@ def championship_sprint_standings(request, championship_id):
                     },
                 ),
             },
+            # Gli spareggi D.3 restano in vista per capire l'ordine (#169)
             {
-                "label": "Gare",
-                "columns": ({"label": "Disputate", "key": "races", "kind": "num"},),
+                "label": "Scelte",
+                "columns": (
+                    {"label": "Sprint", "key": "races", "kind": "num"},
+                    {
+                        "label": "Qualifiche Sprint",
+                        "key": "sprint_qualifying_choices",
+                        "kind": "num",
+                    },
+                ),
             },
             {
                 "label": "Fantamilioni",
-                "columns": ({"label": "Spesi", "key": "spent", "kind": "num"},),
+                "columns": (
+                    {"label": "Spesi", "key": "spent", "kind": "num"},
+                    {"label": "Rimasti", "key": "credit_left", "kind": "num"},
+                ),
             },
         ),
         rows=rows,
@@ -753,6 +766,21 @@ def championship_sprint_standings(request, championship_id):
                     f"+{rules.SPRINT_BONUS_RULES['sq2_hit']['points_modifier']} con SQ1 e SQ2 "
                     f"indovinati, +{rules.SPRINT_BONUS_RULES['sq3_hit']['points_modifier']} "
                     "con tutti e tre i turni."
+                ),
+            },
+            {
+                "term": "Scelte",
+                "description": (
+                    "Sprint e Qualifiche Sprint in cui il giocatore ha fatto la sua scelta. "
+                    "Contano solo quelle già iniziate."
+                ),
+            },
+            {
+                "term": "A parità di punti",
+                "description": (
+                    "Passa avanti chi ha più scelte nelle Sprint, poi nelle Qualifiche Sprint, "
+                    "poi chi ha più bonus delle Qualifiche Sprint, chi ha speso meno fantamilioni "
+                    "nelle Sprint, chi ne ha più rimasti e infine chi si è iscritto prima."
                 ),
             },
             {
