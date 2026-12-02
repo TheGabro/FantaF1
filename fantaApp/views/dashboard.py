@@ -411,6 +411,7 @@ def _season_standings_rows(championship, players):
                 "values": {
                     "points": _number(player.total_score),
                     "projection": _number(projection),
+                    "qualifying_points": _number(stats["qualifying_points"]),
                     "credit_left": _number(player.available_credit),
                     "spent": _number(spent),
                     "avg_spent": _number(
@@ -435,6 +436,8 @@ _SEASON_STANDINGS_GROUPS = (
         "columns": (
             {"label": "Fatti", "key": "points", "kind": "num", "emphasis": True},
             {"label": "Proiezione", "key": "projection", "kind": "soft"},
+            # Primo spareggio (E.2, #168): in vista per capire l'ordine
+            {"label": "Qualifica ∂", "key": "qualifying_points", "kind": "num"},
         ),
     },
     {
@@ -490,8 +493,18 @@ def _season_standings_legend(total_races, remaining_races):
             ),
         },
         {
-            "term": "Punti qualifica",
-            "description": "Non entrano in questo totale: hanno una classifica loro, nella scheda Qualifiche.",
+            "term": "Qualifica ∂",
+            "description": (
+                "Punti qualifica della stagione. Non entrano nei punti fatti: hanno una "
+                "classifica loro, nella scheda Qualifiche, e qui sono il primo spareggio."
+            ),
+        },
+        {
+            "term": "A parità di punti",
+            "description": (
+                "Passa avanti chi ha più punti qualifica, poi chi ha meno sucate, poi chi ha "
+                "più magate, poi chi ha più fantamilioni rimasti e infine chi si è iscritto prima."
+            ),
         },
     )
 
