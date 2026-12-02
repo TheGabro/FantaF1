@@ -606,14 +606,14 @@ def championship_qualifying_standings(request, championship_id):
         championship=championship
     ).select_related("league")
 
+    # Ordine dal servizio: punti qualifica e spareggi della generale (#169)
     rows = []
-    for player in players:
+    for player, _ in standings.rank_qualifying_players(players):
         entry = stats.get(player.id) or {"points": 0, "played": 0, "best": 0}
         played = entry["played"]
         rows.append(
             {
                 "player": player,
-                "sort_key": entry["points"],
                 "values": {
                     "points": _number(entry["points"]),
                     "average": _number(entry["points"] / played if played else None),
@@ -622,7 +622,6 @@ def championship_qualifying_standings(request, championship_id):
                 },
             }
         )
-    rows.sort(key=lambda row: row["sort_key"], reverse=True)
 
     return _render_standings(
         request,
@@ -653,7 +652,7 @@ def championship_qualifying_standings(request, championship_id):
         legend=(
             {
                 "term": "Weekend classico",
-                "description": "Punti in base alla posizione del pilota scelto: 10 al P16, 100 al P10, 1000 alla pole.",
+                "description": "Punti in base alla posizione in griglia del pilota scelto: 10 al P16, 100 al P10, 1000 alla pole.",
             },
             {
                 "term": "Weekend sprint",
@@ -666,13 +665,20 @@ def championship_qualifying_standings(request, championship_id):
             },
             {
                 "term": "Valutate",
-                "description": "Qualifiche giocate di cui sono già arrivati i risultati: le altre non contano ancora.",
+                "description": "Qualifiche giocate di cui è già arrivata la griglia di partenza del Gran Premio: le altre non contano ancora.",
+            },
+            {
+                "term": "A parità di punti",
+                "description": (
+                    "Come nella classifica generale: passa avanti chi ha meno sucate, poi chi ha "
+                    "più magate, poi chi ha più fantamilioni rimasti e infine chi si è iscritto prima."
+                ),
             },
             {
                 "term": "Da sapere",
                 "description": (
-                    "Questi punti non entrano nel totale della classifica generale: sono un minigioco a sé. "
-                    "Si ricalcolano a ogni apertura della pagina con le tabelle del regolamento."
+                    "Questi punti non entrano nel totale della classifica generale: sono un minigioco a sé, "
+                    "e lì sono il primo spareggio."
                 ),
             },
         ),
