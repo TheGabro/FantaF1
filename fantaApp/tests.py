@@ -1576,6 +1576,30 @@ class CreateChampionshipTests(TestCase):
             ).exists()
         )
 
+    def test_new_player_credit_is_net_of_the_cancelled_gp(self):
+        # #161: 2 GP already cancelled -> 2000 - 2 x 75
+        championship = Championship.objects.create(
+            name="Coppa Ridotta", year=2026, cancelled_gp_applied=2
+        )
+        league = League.objects.create(championship=championship, name="Unica")
+        player = ChampionshipPlayer.objects.create(
+            user=self.user, championship=championship, league=league, player_name="Dave"
+        )
+        self.assertEqual(player.available_credit, 1850)
+
+        # A credit given on creation is kept
+        other = get_user_model().objects.create_user(
+            username="other", email="other@example.com", password="x"
+        )
+        player = ChampionshipPlayer.objects.create(
+            user=other,
+            championship=championship,
+            league=league,
+            player_name="Eve",
+            available_credit=100,
+        )
+        self.assertEqual(player.available_credit, 100)
+
     def test_player_name_defaults_to_username(self):
         self.client.post(reverse("create_championship"), self._payload(player_name=""))
 
@@ -2951,8 +2975,9 @@ class GameRulesPageTests(WeekendPagesFixture, TestCase):
         self.assertContains(response, "Regolamento")
         self.assertContains(response, 'id="qualifiche-classico"')
         self.assertContains(response, 'href="#costi"')
-        credit = ChampionshipPlayer._meta.get_field("available_credit").default
-        self.assertContains(response, f"Ogni giocatore ha {credit} fantamilioni")
+        self.assertContains(
+            response, f"Ogni giocatore ha {rules.STARTING_CREDIT} fantamilioni"
+        )
 
     def test_numbers_come_from_the_rules(self):
         from .services import rules

@@ -343,6 +343,13 @@ class Championship(models.Model):
     cancelled_gp_applied = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    def starting_credit(self):
+        """Credits of a new player: the season budget net of the cancelled GP (#161)."""
+        # Local import: the services package imports the models
+        from fantaApp.services import rules
+
+        return rules.STARTING_CREDIT - rules.CANCELLED_GP_CREDIT * self.cancelled_gp_applied
+
     def clean(self):
         if not self.pk:
             return  # evita di validare se il campionato non è ancora stato salvato
@@ -384,7 +391,8 @@ class ChampionshipPlayer(models.Model):
         League, on_delete=models.PROTECT, related_name="participants"
     )
     player_name = models.CharField(max_length=50)
-    available_credit = models.IntegerField(default=2000)
+    # Empty on creation: save() fills it with the championship starting credit
+    available_credit = models.IntegerField(blank=True)
     total_score = models.IntegerField(default=0)
     joined_at = models.DateTimeField(auto_now_add=True)
 
@@ -397,6 +405,11 @@ class ChampionshipPlayer(models.Model):
             .exists()
         ):
             raise ValidationError("Player Name alredy taken in this championship")
+
+    def save(self, *args, **kwargs):
+        if self.available_credit is None:
+            self.available_credit = self.championship.starting_credit()
+        super().save(*args, **kwargs)
 
     class Meta:
         unique_together = [("user", "championship"), ("player_name", "championship")]
