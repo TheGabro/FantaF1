@@ -606,14 +606,14 @@ def championship_qualifying_standings(request, championship_id):
         championship=championship
     ).select_related("league")
 
+    # Ordine dal servizio: punti qualifica e spareggi della generale (#169)
     rows = []
-    for player in players:
+    for player, _ in standings.rank_qualifying_players(players):
         entry = stats.get(player.id) or {"points": 0, "played": 0, "best": 0}
         played = entry["played"]
         rows.append(
             {
                 "player": player,
-                "sort_key": entry["points"],
                 "values": {
                     "points": _number(entry["points"]),
                     "average": _number(entry["points"] / played if played else None),
@@ -622,7 +622,6 @@ def championship_qualifying_standings(request, championship_id):
                 },
             }
         )
-    rows.sort(key=lambda row: row["sort_key"], reverse=True)
 
     return _render_standings(
         request,
@@ -653,7 +652,7 @@ def championship_qualifying_standings(request, championship_id):
         legend=(
             {
                 "term": "Weekend classico",
-                "description": "Punti in base alla posizione del pilota scelto: 10 al P16, 100 al P10, 1000 alla pole.",
+                "description": "Punti in base alla posizione in griglia del pilota scelto: 10 al P16, 100 al P10, 1000 alla pole.",
             },
             {
                 "term": "Weekend sprint",
@@ -666,13 +665,20 @@ def championship_qualifying_standings(request, championship_id):
             },
             {
                 "term": "Valutate",
-                "description": "Qualifiche giocate di cui sono già arrivati i risultati: le altre non contano ancora.",
+                "description": "Qualifiche giocate di cui è già arrivata la griglia di partenza del Gran Premio: le altre non contano ancora.",
+            },
+            {
+                "term": "A parità di punti",
+                "description": (
+                    "Come nella classifica generale: passa avanti chi ha meno sucate, poi chi ha "
+                    "più magate, poi chi ha più fantamilioni rimasti e infine chi si è iscritto prima."
+                ),
             },
             {
                 "term": "Da sapere",
                 "description": (
-                    "Questi punti non entrano nel totale della classifica generale: sono un minigioco a sé. "
-                    "Si ricalcolano a ogni apertura della pagina con le tabelle del regolamento."
+                    "Questi punti non entrano nel totale della classifica generale: sono un minigioco a sé, "
+                    "e lì sono il primo spareggio."
                 ),
             },
         ),
@@ -687,45 +693,26 @@ def championship_sprint_standings(request, championship_id):
         request, championship_id, "standings_sprint"
     )
 
-    stats_by_player = {
-        row["player_id"]: row
-        for row in (
-            PlayerRaceResult.objects.filter(
-                player__championship=championship, race__type="sprint"
-            )
-            .values("player_id")
-            .annotate(
-                points=Sum("total_points"),
-                fia_points=Sum("fia_points"),
-                bonus=Sum("point_modifier"),
-                races=Count("id"),
-                spent=Sum("credit_spent"),
-            )
-        )
-    }
-
     players = ChampionshipPlayer.objects.filter(
         championship=championship
     ).select_related("league")
 
-    rows = []
-    for player in players:
-        stats = stats_by_player.get(player.id) or {}
-        points = stats.get("points") or 0
-        rows.append(
-            {
-                "player": player,
-                "sort_key": points,
-                "values": {
-                    "points": _number(points),
-                    "fia_points": _number(stats.get("fia_points") or 0),
-                    "bonus": _number(stats.get("bonus") or 0),
-                    "races": _number(stats.get("races") or 0),
-                    "spent": _number(stats.get("spent") or 0),
-                },
-            }
-        )
-    rows.sort(key=lambda row: row["sort_key"], reverse=True)
+    # Ordine e statistiche dal servizio: punti e spareggi D.3 (#169)
+    rows = [
+        {
+            "player": player,
+            "values": {
+                "points": _number(stats["points"]),
+                "fia_points": _number(stats["fia_points"]),
+                "bonus": _number(stats["bonus"]),
+                "races": _number(stats["races"]),
+                "sprint_qualifying_choices": _number(stats["sprint_qualifying_choices"]),
+                "spent": _number(stats["spent"]),
+                "credit_left": _number(player.available_credit),
+            },
+        }
+        for player, stats in standings.rank_sprint_players(players)
+    ]
 
     return _render_standings(
         request,
@@ -751,13 +738,24 @@ def championship_sprint_standings(request, championship_id):
                     },
                 ),
             },
+            # Gli spareggi D.3 restano in vista per capire l'ordine (#169)
             {
-                "label": "Gare",
-                "columns": ({"label": "Disputate", "key": "races", "kind": "num"},),
+                "label": "Scelte",
+                "columns": (
+                    {"label": "Sprint", "key": "races", "kind": "num"},
+                    {
+                        "label": "Qualifiche Sprint",
+                        "key": "sprint_qualifying_choices",
+                        "kind": "num",
+                    },
+                ),
             },
             {
                 "label": "Fantamilioni",
-                "columns": ({"label": "Spesi", "key": "spent", "kind": "num"},),
+                "columns": (
+                    {"label": "Spesi", "key": "spent", "kind": "num"},
+                    {"label": "Rimasti", "key": "credit_left", "kind": "num"},
+                ),
             },
         ),
         rows=rows,
@@ -774,6 +772,21 @@ def championship_sprint_standings(request, championship_id):
                     f"+{rules.SPRINT_BONUS_RULES['sq2_hit']['points_modifier']} con SQ1 e SQ2 "
                     f"indovinati, +{rules.SPRINT_BONUS_RULES['sq3_hit']['points_modifier']} "
                     "con tutti e tre i turni."
+                ),
+            },
+            {
+                "term": "Scelte",
+                "description": (
+                    "Sprint e Qualifiche Sprint in cui il giocatore ha fatto la sua scelta. "
+                    "Contano solo quelle già iniziate."
+                ),
+            },
+            {
+                "term": "A parità di punti",
+                "description": (
+                    "Passa avanti chi ha più scelte nelle Sprint, poi nelle Qualifiche Sprint, "
+                    "poi chi ha più bonus delle Qualifiche Sprint, chi ha speso meno fantamilioni "
+                    "nelle Sprint, chi ne ha più rimasti e infine chi si è iscritto prima."
                 ),
             },
             {
