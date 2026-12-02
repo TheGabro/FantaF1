@@ -3,7 +3,7 @@ from collections import defaultdict
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, Exists, Max, OuterRef, Q, Sum
+from django.db.models import Count, Exists, Max, OuterRef, Sum
 from django.shortcuts import render, redirect, get_object_or_404
 from ..forms import creations
 from ..models import (
@@ -25,6 +25,7 @@ from ..services import player_choices as pc
 from ..services import costs
 from ..services import helper
 from ..services import rules
+from ..services import standings
 from .all_choices.links import weekend_page_links
 from .invites import build_invite_url
 from .weekend_teams import use_weekend_teams, weekend_teams
@@ -384,31 +385,10 @@ def _render_standings(
 # ── Classifiche generale e di lega ─────────────────────────────────────────────
 def _season_standings_rows(championship, players):
     """
-    Statistiche di stagione per ogni giocatore in classifica.
-
-    Tutto deriva da PlayerRaceResult con una sola aggregazione, quindi il costo
-    non cresce col numero di giocatori.
+    Righe della classifica generale o di lega, nell'ordine del regolamento
+    (punti e spareggi E.2, #168): ordine e statistiche vengono dal servizio,
+    qui si formattano solo i valori. Il costo non cresce col numero di giocatori.
     """
-    stats_by_player = {
-        row["player_id"]: row
-        for row in (
-            PlayerRaceResult.objects.filter(player__championship=championship)
-            .values("player_id")
-            .annotate(
-                races_scored=Count("id"),
-                spent=Sum("credit_spent"),
-                # Magate e sucate solo sul Gran Premio, mai sulla Sprint (C.2, #258).
-                magate=Count(
-                    "id",
-                    filter=Q(race__type="regular", total_points__gte=rules.MAGATA_POINTS),
-                ),
-                sucate=Count(
-                    "id",
-                    filter=Q(race__type="regular", total_points__lte=rules.SUCATA_POINTS),
-                ),
-            )
-        )
-    }
 
     # Gare della stagione: quante in totale (proiezione) e quante ancora da correre
     # (budget residuo per gara). select_related evita una query per gara in event_start().
@@ -419,10 +399,9 @@ def _season_standings_rows(championship, players):
     remaining_races = sum(1 for race in races if not helper._event_has_started(race))
 
     rows = []
-    for player in players:
-        stats = stats_by_player.get(player.id) or {}
-        races_scored = stats.get("races_scored") or 0
-        spent = stats.get("spent") or 0
+    for player, stats in standings.rank_season_players(players):
+        races_scored = stats["races_scored"]
+        spent = stats["spent"]
         projection = (
             player.total_score / races_scored * total_races if races_scored else None
         )
@@ -442,8 +421,8 @@ def _season_standings_rows(championship, players):
                         if remaining_races
                         else None
                     ),
-                    "magate": _number(stats.get("magate") or 0),
-                    "sucate": _number(stats.get("sucate") or 0),
+                    "magate": _number(stats["magate"]),
+                    "sucate": _number(stats["sucate"]),
                 },
             }
         )
@@ -527,7 +506,6 @@ def championship_general_standings(request, championship_id):
     players = (
         ChampionshipPlayer.objects.filter(championship=championship)
         .select_related("league")
-        .order_by("-total_score")
     )
 
     rows, total_races, remaining_races = _season_standings_rows(championship, players)
@@ -558,7 +536,6 @@ def championship_league_standings(request, championship_id):
                 league=current_championship_player.league,
             )
             .select_related("league")
-            .order_by("-total_score")
         )
 
     rows, total_races, remaining_races = _season_standings_rows(championship, players)
