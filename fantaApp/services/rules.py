@@ -307,6 +307,14 @@ MISSED_GP_CHOICE_GRACE = 2
 MISSED_GP_CHOICE_POINTS_STEP = 5
 
 # ============================================================================
+# Magate and sucate (C.2, E.2, #167, #258): Grand Prix only, limits included,
+# penalized Grand Prix included. Tie-breakers of the season standings (#168).
+# ============================================================================
+
+MAGATA_POINTS = 43
+SUCATA_POINTS = 5
+
+# ============================================================================
 # Championship enrollment window (#148)
 # Joining (and sending a join request) closes this long before the first
 # qualifying of the season; managers can still approve pending requests

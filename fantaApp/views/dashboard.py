@@ -29,13 +29,6 @@ from .all_choices.links import weekend_page_links
 from .invites import build_invite_url
 from .weekend_teams import use_weekend_teams, weekend_teams
 
-# Soglie delle statistiche di campionato.
-# Regolamento 2026, C.2 ed E.2 (#167): soglie incluse.
-# Magata: Grand Prix da 43 punti o più (le sprint non contano).
-# Sucata: gara da 5 punti o meno (sprint incluse).
-MAGATA_POINTS = 43
-SUCATA_POINTS = 5
-
 
 @login_required
 def user_dashboard(request):
@@ -407,11 +400,11 @@ def _season_standings_rows(championship, players):
                 # Magate e sucate solo sul Gran Premio, mai sulla Sprint (C.2, #258).
                 magate=Count(
                     "id",
-                    filter=Q(race__type="regular", total_points__gte=MAGATA_POINTS),
+                    filter=Q(race__type="regular", total_points__gte=rules.MAGATA_POINTS),
                 ),
                 sucate=Count(
                     "id",
-                    filter=Q(race__type="regular", total_points__lte=SUCATA_POINTS),
+                    filter=Q(race__type="regular", total_points__lte=rules.SUCATA_POINTS),
                 ),
             )
         )
@@ -512,8 +505,8 @@ def _season_standings_legend(total_races, remaining_races):
         {
             "term": "Magate e sucate",
             "description": (
-                f"Magata: Gran Premio da {MAGATA_POINTS} punti o più. "
-                f"Sucata: Gran Premio da {SUCATA_POINTS} punti o meno. "
+                f"Magata: Gran Premio da {rules.MAGATA_POINTS} punti o più. "
+                f"Sucata: Gran Premio da {rules.SUCATA_POINTS} punti o meno. "
                 "Le Sprint non contano."
             ),
         },
