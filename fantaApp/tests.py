@@ -7860,3 +7860,111 @@ class SeasonStandingsTieBreakersTests(WeekendPagesFixture, TestCase):
                 self.assertEqual(rows[0]["values"]["qualifying_points"], "100")
                 self.assertContains(response, "Qualifica ∂")
                 self.assertContains(response, "A parità di punti")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class SprintStandingsTieBreakersTests(WeekendPagesFixture, TestCase):
+    """#169, D.3: with the same Sprint points, one test per tie-breaker, the
+    two players equal on all the previous ones. «Giocatore» enrolled first."""
+
+    def setUp(self):
+        super().setUp()
+        self.me = ChampionshipPlayer.objects.get(user=self.user)
+        self.other = ChampionshipPlayer.objects.create(
+            user=get_user_model().objects.create_user(
+                username="bruno", email="bruno@example.com", password="pw123456!"
+            ),
+            championship=self.championship,
+            league=self.league,
+            player_name="bruno",
+        )
+
+    def _ranked(self):
+        return [
+            player.player_name
+            for player, _ in standings.rank_sprint_players(
+                ChampionshipPlayer.objects.filter(championship=self.championship)
+            )
+        ]
+
+    def _sprint(self, player, *, fia=0, bonus=0, spent=0):
+        PlayerRaceResult.objects.create(
+            player=player,
+            race=self.sprint_race,
+            credit_spent=spent,
+            fia_points=fia,
+            point_modifier=bonus,
+            total_points=fia + bonus,
+        )
+
+    def _sprint_qualifying_choice(self, player, *, started):
+        self.sprint_weekend.sprint_qualifying_start = timezone.now() + timedelta(
+            hours=-1 if started else 1
+        )
+        self.sprint_weekend.save()
+        for slot in ("sq1", "sq2"):  # several rows, one choice
+            PlayerSprintQualifyingChoice.objects.create(
+                player=player,
+                qualifying=self.sprint_qualifying,
+                driver=Driver.objects.get(api_id=f"drv-smoke-{slot[-1]}"),
+                selection_slot=slot,
+            )
+
+    def test_points_come_first(self):
+        self._sprint(self.me, fia=1)
+        self._sprint_qualifying_choice(self.other, started=True)
+
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_1_more_sprint_race_choices(self):
+        self._sprint(self.other)  # chose, 0 points
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_2_more_sprint_qualifying_choices(self):
+        self._sprint_qualifying_choice(self.other, started=True)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_2_a_future_sprint_qualifying_choice_does_not_count(self):
+        self._sprint_qualifying_choice(self.other, started=False)
+
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_3_more_sprint_qualifying_bonus(self):
+        self._sprint(self.me, fia=3)
+        self._sprint(self.other, fia=1, bonus=2)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_4_fewer_credits_spent_in_the_sprints(self):
+        self._sprint(self.me, spent=20)
+        self._sprint(self.other, spent=10)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_5_more_credits_left(self):
+        ChampionshipPlayer.objects.filter(id=self.other.id).update(
+            available_credit=self.me.available_credit + 1
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_6_enrollment_order(self):
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_page_shows_the_order_and_the_tie_breakers(self):
+        self._sprint_qualifying_choice(self.other, started=True)
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("championship_sprint_standings", args=[self.championship.id])
+        )
+
+        rows = response.context["standings_rows"]
+        self.assertEqual(
+            [row["player"].player_name for row in rows], ["bruno", "Giocatore"]
+        )
+        self.assertEqual(rows[0]["values"]["sprint_qualifying_choices"], "1")
+        self.assertContains(response, "Qualifiche Sprint")
+        self.assertContains(response, "A parità di punti")
