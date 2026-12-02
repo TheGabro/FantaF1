@@ -339,6 +339,8 @@ class Championship(models.Model):
     year = models.IntegerField()
     active = models.BooleanField(default=True)
     is_private = models.BooleanField(default=True)
+    # Cancelled Grand Prix already taken from the players' credits (#161)
+    cancelled_gp_applied = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def clean(self):

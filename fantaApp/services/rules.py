@@ -322,3 +322,13 @@ SUCATA_POINTS = 5
 # ============================================================================
 
 ENROLLMENT_CLOSES_BEFORE = timedelta(days=7)
+
+# ============================================================================
+# Season budget (G, #161)
+# Every player starts with STARTING_CREDIT; each cancelled Grand Prix takes
+# CANCELLED_GP_CREDIT from the credits still available, given back if the
+# Grand Prix is recovered.
+# ============================================================================
+
+STARTING_CREDIT = 2000
+CANCELLED_GP_CREDIT = 75
