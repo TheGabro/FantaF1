@@ -46,7 +46,18 @@ def get_regular_race_spent_amounts(
     """
     Grand Prix cost of each selected driver: grid + standings cost, pupillo
     discount and qualifying bonus. Returns (spent amount by driver id, qualifying bonus).
+
+    Rulebook D.2: the part of the pupillo discount exceeding the pupillo's cost
+    reduces the other driver's cost, never below 0. The qualifying malus is added
+    afterwards, so the pupillo discount never offsets it (p.13).
     """
+    pupillo_excess = 0
+    if pupillo_driver_id is not None:
+        pupillo_option = options_by_driver_id[pupillo_driver_id]
+        pupillo_excess = max(
+            pupillo_option.get("pupillo_discount", 0) - pupillo_option["cost"], 0
+        )
+
     selected_costs_by_driver_id = {}
     for driver_id in driver_ids:
         option = options_by_driver_id[driver_id]
@@ -55,7 +66,9 @@ def get_regular_race_spent_amounts(
                 "pupillo_cost", option["cost"]
             )
         else:
-            selected_costs_by_driver_id[driver_id] = option["cost"]
+            selected_costs_by_driver_id[driver_id] = max(
+                option["cost"] - pupillo_excess, 0
+            )
 
     qualifying_bonus = bonuses.get_race_bonus(player=player, race=race)
     adjusted_costs_by_driver_id = bonuses.apply_race_credit_change(
@@ -217,7 +230,6 @@ def choose_regular_race_drivers(*, player, race, drivers, pupillo_driver):
         "qualifying_bonus_credit_change": qualifying_bonus["credit_change"],
         "qualifying_bonus_points_multiplier": qualifying_bonus["points_multiplier"],
         "qualifying_bonus_level": qualifying_bonus["level"],
-        "qualifying_bonus_qualifying_points": qualifying_bonus["qualifying_points"],
     }
 
 
@@ -294,7 +306,9 @@ def get_maxed_regular_qualifying_team_ids(used_driver_ids) -> set:
 def apply_missed_qualifying_penalties(*, qualifying) -> list[PlayerQualifyingPenalty]:
     """
     Penalize the players with no choice for a regular qualifying in a non-sprint
-    weekend (D.1.a.2, #153). The malus itself is read by bonuses from the penalty.
+    weekend (D.1.a.2, #153). The malus of the last grid position is charged here,
+    once, as its own debit: it is not part of the Grand Prix choice, so the
+    pupillo and the discounts never offset it. Credits never go below zero.
 
     From the (GRACE + 1)-th missed choice of the season the best classified
     driver still available to the player is burned: marked as used, no bonus.
@@ -305,7 +319,7 @@ def apply_missed_qualifying_penalties(*, qualifying) -> list[PlayerQualifyingPen
     if qualifying.type != "regular" or weekend.weekend_type != "regular":
         return []
 
-    players = ChampionshipPlayer.objects.filter(
+    players = ChampionshipPlayer.objects.select_for_update().filter(
         championship__year=weekend.season
     ).exclude(
         id__in=PlayerQualifyingChoice.objects.filter(qualifying=qualifying).values(
@@ -318,6 +332,7 @@ def apply_missed_qualifying_penalties(*, qualifying) -> list[PlayerQualifyingPen
         .values_list("driver_id", "driver__team_id")
     )
 
+    malus = bonuses.get_missed_regular_qualifying_bonus_rule()["credit_change"]
     penalties = []
     for player in players:
         missed = 1 + PlayerQualifyingPenalty.objects.filter(
@@ -342,11 +357,17 @@ def apply_missed_qualifying_penalties(*, qualifying) -> list[PlayerQualifyingPen
                 None,
             )
 
-        penalty, _ = PlayerQualifyingPenalty.objects.get_or_create(
+        penalty, created = PlayerQualifyingPenalty.objects.get_or_create(
             player=player,
             qualifying=qualifying,
-            defaults={"burned_driver_id": burned_driver_id},
+            defaults={
+                "burned_driver_id": burned_driver_id,
+                "credit_charged": min(malus, max(player.available_credit, 0)),
+            },
         )
+        if created:
+            player.available_credit -= penalty.credit_charged
+            player.save(update_fields=["available_credit"])
         penalties.append(penalty)
 
     return penalties

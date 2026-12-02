@@ -107,9 +107,10 @@ def get_sprint_qualifying_bonus(*, player, qualifying=None) -> dict:
     sq2_position = _slot_position("sq2", choice_by_slot, results_by_driver_id)
     sq3_position = _slot_position("sq3", choice_by_slot, results_by_driver_id)
 
-    sq1_hit = sq1_position is not None and sq1_position > 15
-    sq2_hit = sq2_position is not None and 11 <= sq2_position <= 15
-    sq3_hit = sq3_position is not None and 6 <= sq3_position <= 10
+    cuts = rules.SPRINT_SHOOTOUT_CUTS
+    sq1_hit = sq1_position is not None and sq1_position > cuts["sq1"]
+    sq2_hit = sq2_position is not None and cuts["sq2"] < sq2_position <= cuts["sq1"]
+    sq3_hit = sq3_position is not None and cuts["sq3"] < sq3_position <= cuts["sq2"]
 
     if sq3_hit:
         level = "sq3_hit"
@@ -241,8 +242,8 @@ def get_qualifying_multichoice_bonus(*, player, qualifying=None) -> dict:
     ).select_related("driver"):
         choices_by_slot.setdefault(choice.selection_slot, []).append(choice.driver_id)
 
-    # The race bonus follows the Grand Prix starting grid; the qualifying
-    # points (dashboard) still use the qualifying classification
+    # The race bonus (like the qualifying points) follows the Grand Prix
+    # starting grid, penalties included
     level = resolve_multichoice_level(
         choices_by_slot=choices_by_slot,
         results_by_driver_id=_grid_by_driver_id(
@@ -299,6 +300,7 @@ def get_regular_qualifying_choice_bonus(*, player, qualifying) -> dict:
         "driver": None,
         "position": None,
         "missed": False,
+        "penalty_credit": 0,
     }
 
     if qualifying is None:
@@ -312,18 +314,23 @@ def get_regular_qualifying_choice_bonus(*, player, qualifying) -> dict:
     )
 
     if choice is None:
-        if PlayerQualifyingPenalty.objects.filter(
+        penalty = PlayerQualifyingPenalty.objects.filter(
             player=player, qualifying=qualifying
-        ).exists():
+        ).first()
+        if penalty is not None:
+            # Last-position bonus, but its malus was already charged on its own
+            # right after the qualifying (penalty_credit): no change on the GP cost
             return {
                 **default_result,
                 **get_missed_regular_qualifying_bonus_rule(),
+                "credit_change": 0,
                 "missed": True,
+                "penalty_credit": penalty.credit_charged,
             }
         return default_result
 
-    # The race bonus follows the Grand Prix starting grid position of the
-    # chosen driver; the qualifying points (dashboard) use the classification
+    # Race bonus and qualifying points follow the Grand Prix starting grid
+    # position of the chosen driver
     result = RaceStartingGrid.objects.filter(
         race__weekend=qualifying.weekend, race__type="regular", driver=choice.driver
     ).first()
@@ -336,12 +343,12 @@ def get_regular_qualifying_choice_bonus(*, player, qualifying) -> dict:
 
     bonus = get_regular_qualifying_bonus_rule(result.position)
     return {
+        **default_result,
         "credit_change": bonus["credit_change"],
         "qualifying_points": bonus["qualifying_points"],
         "points_multiplier": bonus["points_multiplier"],
         "driver": choice.driver,
         "position": result.position,
-        "missed": False,
     }
 
 
@@ -376,6 +383,9 @@ def get_race_bonus(*, player, race) -> dict:
     - Weekend regular: bonus da scelta singola pilota (PlayerQualifyingChoice)
 
     credit_change: positivo = malus (costo aumenta), negativo = sconto (costo diminuisce)
+
+    No qualifying points (∂) here: they are saved per player when the grid
+    is imported (player_scoring.compute_player_qualifying_points, #166).
     """
     qualifying = race.weekend.qualifyings.filter(type="regular").first()
 
@@ -393,10 +403,10 @@ def get_race_bonus(*, player, race) -> dict:
                 "credit_discount"
             ],  # sconto → credit_change negativo
             "points_multiplier": multichoice_bonus["points_multiplier"],
-            "qualifying_points": 0,
             "driver": None,
             "position": None,
             "missed": False,
+            "penalty_credit": 0,
         }
     else:
         # Weekend regular: il bonus viene dalla scelta singola del pilota
@@ -410,10 +420,10 @@ def get_race_bonus(*, player, race) -> dict:
                 "credit_change"
             ],  # positivo = malus, negativo = sconto
             "points_multiplier": bonus["points_multiplier"],
-            "qualifying_points": bonus["qualifying_points"],
             "driver": bonus["driver"],
             "position": bonus["position"],
             "missed": bonus["missed"],
+            "penalty_credit": bonus["penalty_credit"],
         }
 
 

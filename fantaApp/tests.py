@@ -50,6 +50,7 @@ from .models import (
     Qualifying,
     PlayerQualifyingMultiChoice,
     PlayerQualifyingPenalty,
+    PlayerQualifyingResult,
     PlayerSprintQualifyingChoice,
     PlayerRaceResult,
     QualifyingResult,
@@ -69,6 +70,8 @@ from .services import costs
 from .services import credit_consolidation as su
 from .services import player_scoring
 from .services import enrollment
+from .services import rules
+from .services import standings
 from .services import join_requests
 
 
@@ -160,6 +163,33 @@ class SprintRaceChoiceTests(TestCase):
             season=2026,
             api_id=api_id,
         )
+
+    def test_sprint_qualifying_bands_2026(self):
+        """#257: SQ1 hit from P17, SQ2 on P11-P16, SQ3 on P6-P10 (22 cars)."""
+        slots = {"sq1": self.driver_1, "sq2": self.driver_2, "sq3": self.driver_3}
+        for slot, driver in slots.items():
+            PlayerSprintQualifyingChoice.objects.create(
+                player=self.player,
+                qualifying=self.sprint_qualifying,
+                driver=driver,
+                selection_slot=slot,
+            )
+
+        cases = {
+            "sq1": {16: False, 17: True, 22: True},
+            "sq2": {10: False, 11: True, 16: True, 17: False},
+            "sq3": {5: False, 6: True, 10: True, 11: False},
+        }
+        for slot, expected_by_position in cases.items():
+            for position, expected in expected_by_position.items():
+                with self.subTest(slot=slot, position=position):
+                    RaceStartingGrid.objects.filter(
+                        race=self.sprint_race, driver=slots[slot]
+                    ).update(position=position)
+                    bonus = bonuses.get_sprint_qualifying_bonus(
+                        player=self.player, qualifying=self.sprint_qualifying
+                    )
+                    self.assertEqual(bonus[f"{slot}_hit"], expected)
 
     def test_sprint_race_choice_blocks_when_credit_is_not_enough(self):
         url = reverse(
@@ -433,6 +463,38 @@ class GrandPrixChoiceTests(TestCase):
                 pupillo_driver=self.driver_3,
             )
 
+    def test_pupillo_discount_excess_lowers_the_other_driver(self):
+        """#165, D.2: leftover pupillo discount goes to the other driver, the
+        total never goes below 0, the qualifying malus is added afterwards."""
+
+        def amounts(pupillo, other, credit_change=0):
+            with patch.object(
+                bonuses, "get_race_bonus", return_value={"credit_change": credit_change}
+            ):
+                result, _ = pc.get_regular_race_spent_amounts(
+                    player=None,
+                    race=None,
+                    driver_ids=[1, 2],
+                    pupillo_driver_id=1,
+                    options_by_driver_id={
+                        1: {**pupillo, "pupillo_cost": max(pupillo["cost"] - pupillo["pupillo_discount"], 0)},
+                        2: {"cost": other},
+                    },
+                )
+            return result
+
+        # Pupillo 10 FM with a 20 FM discount, other driver 50 FM: 0 + 40
+        self.assertEqual(amounts({"cost": 10, "pupillo_discount": 20}, 50), {1: 0, 2: 40})
+        # Excess bigger than the other driver's cost: total stays at 0
+        self.assertEqual(amounts({"cost": 0, "pupillo_discount": 20}, 5), {1: 0, 2: 0})
+        # No excess: the other driver pays full price
+        self.assertEqual(amounts({"cost": 30, "pupillo_discount": 20}, 50), {1: 10, 2: 50})
+        # Qualifying malus is not offset by the pupillo discount
+        self.assertEqual(
+            sum(amounts({"cost": 0, "pupillo_discount": 20}, 5, credit_change=10).values()),
+            10,
+        )
+
     def test_regular_race_pupillo_discount_grows_on_consecutive_weekends_and_caps(self):
         for bundle in self.weekend_bundles[:4]:
             pc.choose_regular_race_drivers(
@@ -662,7 +724,7 @@ class SprintWeekendRegularQualifyingBonusTests(TestCase):
         bonus = bonuses.get_race_bonus(player=self.player, race=self.race)
 
         self.assertEqual(bonus["level"], "q2_pass")
-        self.assertEqual(bonus["credit_change"], -20)  # negativo = sconto
+        self.assertEqual(bonus["credit_change"], -30)  # negativo = sconto
         self.assertEqual(bonus["points_multiplier"], Decimal("1.2"))
 
     def test_regular_race_bonus_discount_is_applied_to_total_spent_amount(self):
@@ -1292,16 +1354,31 @@ class MissedGrandPrixChoicePenaltyTests(TestCase):
             self._result(self.chooser_high, self.races[0]).credit_spent, 30
         )
 
-    def test_missed_qualifying_malus_is_charged_on_top(self):
-        # Missed both the qualifying (#153, +30 malus) and the Grand Prix
+    def test_missed_qualifying_malus_is_not_charged_again(self):
+        # Missed both the qualifying (#153) and the Grand Prix: the qualifying
+        # malus was already charged on its own after the qualifying
         self._choose(self.chooser_low, self.races[0], 30)
         PlayerQualifyingPenalty.objects.create(
-            player=self.missing, qualifying=self.races[0].weekend.qualifyings.get()
+            player=self.missing,
+            qualifying=self.races[0].weekend.qualifyings.get(),
+            credit_charged=30,
         )
 
         player_scoring.compute_player_score_per_race(race=self.races[0])
 
-        self.assertEqual(self._result(self.missing, self.races[0]).credit_spent, 60)
+        self.assertEqual(self._result(self.missing, self.races[0]).credit_spent, 30)
+
+    def test_out_of_credits_no_points_penalty(self):
+        self.missing.available_credit = 0
+        self.missing.save(update_fields=["available_credit"])
+        for race in self.races:
+            self._choose(self.chooser_low, race, 0)
+            player_scoring.compute_player_score_per_race(race=race)
+
+        self.assertEqual(
+            [self._result(self.missing, race).total_points for race in self.races],
+            [0, 0, 0, 0],
+        )
 
     def test_credits_go_to_zero_not_below(self):
         self._choose(self.chooser_low, self.races[0], 30)
@@ -4609,6 +4686,8 @@ class SaturdayQualifyingResultsTests(WeekendPagesFixture, TestCase):
     def test_during_the_session_says_qualifying_in_progress(self):
         self._pick()
         self._started(timedelta(hours=1, minutes=59))
+        # During the session there is no Grand Prix grid yet
+        RaceStartingGrid.objects.filter(race=self.regular_race).delete()
 
         response = self.client.get(self.url)
 
@@ -4712,12 +4791,12 @@ class SprintWeekendQualifyingResultsTests(WeekendPagesFixture, TestCase):
         self.assertEqual(
             pick["qualifying_ticks"], [("Q1", True), ("Q2", False), ("Top 3", False)]
         )
-        q1_rule = bonuses.get_qualifying_multichoice_bonus_rule("q1_pass")
-        self.assertEqual(pick["qualifying_points"], q1_rule["qualifying_points"])
         self.assertEqual(
             pick["grid_ticks"], [("Q1", True), ("Q2", True), ("Top 3", False)]
         )
+        # #166: points, discount and multiplier all follow the grid level (Q2)
         rule = bonuses.get_qualifying_multichoice_bonus_rule("q2_pass")
+        self.assertEqual(pick["qualifying_points"], rule["qualifying_points"])
         self.assertEqual(pick["credit_discount"], rule["credit_discount"])
         self.assertEqual(pick["points_multiplier"], rule["points_multiplier"])
         self.assertContains(response, "Passano il Q1")
@@ -5142,7 +5221,7 @@ class SaturdayQualifyingAllChoicesTests(WeekendPagesFixture, TestCase):
         self.assertNotContains(response, "Smoke1")
         self.assertNotIn("rows", response.context)
 
-    def test_position_and_points_from_the_classification_bonus_from_the_grid(self):
+    def test_position_from_the_classification_points_and_bonus_from_the_grid(self):
         self._start()
         self._choose(self.me, self.d2)  # P2 in qualifica
         self._player("bruno")  # non ha scelto
@@ -5161,9 +5240,11 @@ class SaturdayQualifyingAllChoicesTests(WeekendPagesFixture, TestCase):
         from_classification = bonuses.get_regular_qualifying_bonus_rule(2)
         from_grid = bonuses.get_regular_qualifying_bonus_rule(1)
         self.assertEqual(mine["position"], 2)
-        self.assertEqual(
-            mine["qualifying_points"], from_classification["qualifying_points"]
+        self.assertNotEqual(
+            from_classification["qualifying_points"], from_grid["qualifying_points"]
         )
+        # #166: the qualifying points follow the grid too
+        self.assertEqual(mine["qualifying_points"], from_grid["qualifying_points"])
         self.assertEqual(mine["grid_position"], 1)
         self.assertEqual(mine["credit_change"], from_grid["credit_change"])
         self.assertEqual(mine["points_multiplier"], from_grid["points_multiplier"])
@@ -5336,8 +5417,9 @@ class SprintWeekendQualifyingAllChoicesTests(WeekendPagesFixture, TestCase):
         self.assertEqual(
             mine["qualifying_ticks"], [("Q1", True), ("Q2", False), ("Top 3", False)]
         )
-        q1_rule = bonuses.get_qualifying_multichoice_bonus_rule("q1_pass")
-        self.assertEqual(mine["qualifying_points"], q1_rule["qualifying_points"])
+        # #166: the qualifying points follow the grid level (Q2)
+        q2_rule = bonuses.get_qualifying_multichoice_bonus_rule("q2_pass")
+        self.assertEqual(mine["qualifying_points"], q2_rule["qualifying_points"])
         self.assertEqual(
             mine["grid_ticks"], [("Q1", True), ("Q2", True), ("Top 3", False)]
         )
@@ -7189,13 +7271,18 @@ class MissedRegularQualifyingChoicePenaltyTests(TestCase):
             self._apply(qualifying)
             self.assertIsNone(self._penalty(qualifying).burned_driver)
 
+            # Malus charged on its own, not on the Grand Prix cost
+            self.assertEqual(self._penalty(qualifying).credit_charged, 30)
             bonus = bonuses.get_race_bonus(
                 player=self.missing, race=qualifying.weekend.races.get()
             )
-            self.assertEqual(bonus["credit_change"], 30)
+            self.assertEqual(bonus["credit_change"], 0)
+            self.assertEqual(bonus["penalty_credit"], 30)
             self.assertEqual(bonus["points_multiplier"], 1)
-            self.assertEqual(bonus["qualifying_points"], 0)
             self.assertTrue(bonus["missed"])
+
+        self.missing.refresh_from_db()
+        self.assertEqual(self.missing.available_credit, 2000 - 60)
 
         # Who chose is not penalized
         self.assertFalse(
@@ -7217,8 +7304,11 @@ class MissedRegularQualifyingChoicePenaltyTests(TestCase):
         bonus = bonuses.get_race_bonus(
             player=self.missing, race=self.qualifyings[3].weekend.races.get()
         )
-        self.assertEqual(bonus["credit_change"], 30)
+        self.assertEqual(bonus["credit_change"], 0)
         self.assertIsNone(bonus["driver"])
+        # Three penalties, the run repeated on round 4 charges nothing more
+        self.missing.refresh_from_db()
+        self.assertEqual(self.missing.available_credit, 2000 - 90)
 
         # The burned driver can no longer be chosen
         with self.assertRaises(ValidationError):
@@ -7233,6 +7323,7 @@ class MissedRegularQualifyingChoicePenaltyTests(TestCase):
         )
 
     def test_malus_is_not_reduced_by_pupillo_discount(self):
+        # Pupillo brings the Grand Prix choice to 0: the weekend still costs 30
         self._apply(self.qualifyings[0])
         race = self.qualifyings[0].weekend.races.get()
         first, second = self.drivers[:2]
@@ -7243,12 +7334,24 @@ class MissedRegularQualifyingChoicePenaltyTests(TestCase):
             driver_ids=[first.id, second.id],
             pupillo_driver_id=first.id,
             options_by_driver_id={
-                first.id: {"cost": 10, "pupillo_cost": 0},
-                second.id: {"cost": 0},
+                first.id: {"cost": 10, "pupillo_discount": 20, "pupillo_cost": 0},
+                second.id: {"cost": 10},
             },
         )
 
-        self.assertEqual(sum(amounts.values()), 30)
+        self.assertEqual(sum(amounts.values()), 0)
+        self.missing.refresh_from_db()
+        self.assertEqual(self.missing.available_credit, 2000 - 30)
+
+    def test_penalty_never_takes_credits_below_zero(self):
+        self.missing.available_credit = 10
+        self.missing.save(update_fields=["available_credit"])
+
+        self._apply(self.qualifyings[0])
+
+        self.missing.refresh_from_db()
+        self.assertEqual(self.missing.available_credit, 0)
+        self.assertEqual(self._penalty(self.qualifyings[0]).credit_charged, 10)
 
     def test_sprint_weekend_qualifying_has_no_penalty(self):
         qualifying = self._create_qualifying(6, weekend_type="sprint")
@@ -7310,7 +7413,10 @@ class MissedRegularQualifyingChoicePagesTests(WeekendPagesFixture, TestCase):
         player = ChampionshipPlayer.objects.get(user=self.user)
         self.burned = Driver.objects.get(api_id="drv-smoke-1")
         PlayerQualifyingPenalty.objects.create(
-            player=player, qualifying=self.regular_qualifying, burned_driver=self.burned
+            player=player,
+            qualifying=self.regular_qualifying,
+            burned_driver=self.burned,
+            credit_charged=30,
         )
         self.client.force_login(self.user)
 
@@ -7323,7 +7429,8 @@ class MissedRegularQualifyingChoicePagesTests(WeekendPagesFixture, TestCase):
         )
 
         self.assertContains(response, "Qualifica non scelta")
-        self.assertContains(response, "malus +30 FM")
+        self.assertContains(response, "penalità di 30 FM già scalata")
+        self.assertContains(response, "Penalità qualifica non scelta")
 
     def test_qualifying_results_show_malus_and_burned_driver(self):
         response = self.client.get(
@@ -7331,7 +7438,7 @@ class MissedRegularQualifyingChoicePagesTests(WeekendPagesFixture, TestCase):
         )
 
         self.assertContains(response, "Penalità")
-        self.assertContains(response, "malus +30 FM")
+        self.assertContains(response, "30 FM scalati")
         self.assertContains(response, "pilota bruciato")
         self.assertContains(response, self.burned.last_name)
 
@@ -7799,6 +7906,418 @@ class ChampionshipSearchPageTests(TestCase):
         )
 
         self.assertContains(self.client.get(self.url), "1 giocatore<")
+
+
+class PlayerQualifyingPointsTests(TestCase):
+    """#166: qualifying points (∂) saved per player and qualifying."""
+
+    def setUp(self):
+        self.circuit = Circuit.objects.create(
+            name="Suzuka", country="Japan", location="Suzuka", api_id="c-suz"
+        )
+        team = Team.objects.create(
+            name="Delta Team", short_name="DLT", api_id="t-dlt", nationality="JP"
+        )
+        self.drivers = [
+            Driver.objects.create(
+                first_name=f"Dp{number}",
+                last_name="Driver",
+                number=60 + number,
+                short_name=f"DP{number}",
+                team=team,
+                season=2026,
+                api_id=f"dp-drv-{number}",
+            )
+            for number in (1, 2, 3)
+        ]
+        self.championship = Championship.objects.create(name="Delta Cup", year=2026)
+        league = League.objects.create(championship=self.championship, name="L")
+        self.chooser, self.missing = [
+            ChampionshipPlayer.objects.create(
+                user=get_user_model().objects.create_user(
+                    username=name, email=f"{name}@example.com", password="pw"
+                ),
+                championship=self.championship,
+                league=league,
+                player_name=name,
+            )
+            for name in ("delta-chooser", "delta-missing")
+        ]
+        self.regular = self._qualifying(1, "regular")
+        self.sprint_weekend = self._qualifying(2, "sprint")
+
+    def _qualifying(self, round_number, weekend_type):
+        weekend = Weekend.objects.create(
+            circuit=self.circuit,
+            event_name=f"Delta GP {round_number}",
+            round_number=round_number,
+            season=2026,
+            weekend_type=weekend_type,
+            qualifying_start=timezone.now() - timedelta(days=1),
+        )
+        qualifying = Qualifying.objects.create(weekend=weekend, type="regular")
+        race = Race.objects.create(weekend=weekend, type="regular")
+        # Grid reversed from the classification (e.g. grid penalties)
+        for position, driver in enumerate(self.drivers, start=1):
+            QualifyingResult.objects.create(
+                qualifying=qualifying, driver=driver, position=position
+            )
+            RaceStartingGrid.objects.create(
+                race=race, driver=driver, position=len(self.drivers) + 1 - position
+            )
+        return qualifying
+
+    def _saved(self, player, qualifying):
+        return PlayerQualifyingResult.objects.get(
+            player=player, qualifying=qualifying
+        ).qualifying_points
+
+    def test_regular_pick_saved_from_the_grid_missed_choice_has_no_row(self):
+        # Pole in qualifying, third on the grid: the grid counts
+        PlayerQualifyingChoice.objects.create(
+            player=self.chooser, qualifying=self.regular, driver=self.drivers[0]
+        )
+
+        self.assertEqual(
+            player_scoring.compute_player_qualifying_points(qualifying=self.regular), 1
+        )
+        player_scoring.compute_player_qualifying_points(qualifying=self.regular)
+
+        self.assertEqual(
+            self._saved(self.chooser, self.regular),
+            bonuses.get_regular_qualifying_bonus_rule(3)["qualifying_points"],
+        )
+        self.assertEqual(PlayerQualifyingResult.objects.count(), 1)
+        self.assertFalse(
+            PlayerQualifyingResult.objects.filter(player=self.missing).exists()
+        )
+
+    def test_sprint_weekend_multichoice_level_saved(self):
+        PlayerQualifyingMultiChoice.objects.create(
+            player=self.chooser,
+            qualifying=self.sprint_weekend,
+            driver=self.drivers[0],
+            selection_slot="q1_pass",
+        )
+        with patch.object(bonuses, "resolve_multichoice_level", return_value="q2_pass"):
+            player_scoring.compute_player_qualifying_points(
+                qualifying=self.sprint_weekend
+            )
+
+        self.assertEqual(
+            self._saved(self.chooser, self.sprint_weekend),
+            bonuses.get_qualifying_multichoice_bonus_rule("q2_pass")["qualifying_points"],
+        )
+
+    def test_standings_read_the_saved_points(self):
+        for qualifying, points in ((self.regular, 300), (self.sprint_weekend, 500)):
+            PlayerQualifyingResult.objects.create(
+                player=self.chooser, qualifying=qualifying, qualifying_points=points
+            )
+
+        stats = dashboard._qualifying_points_by_player(self.championship)
+
+        mine = stats[self.chooser.id]
+        self.assertEqual((mine["points"], mine["played"], mine["best"]), (800, 2, 500))
+        self.assertNotIn(self.missing.id, stats)
+
+    def test_rollback_removes_the_saved_points(self):
+        PlayerQualifyingResult.objects.create(
+            player=self.chooser, qualifying=self.regular, qualifying_points=300
+        )
+        EventProcessingStatus.objects.create(
+            qualifying=self.regular,
+            status=Status.PROCESSED,
+            eligible_after=timezone.now(),
+        )
+
+        call_command(
+            "rollback_event",
+            season=2026,
+            round=1,
+            type="regular",
+            event="qualifying",
+            stdout=StringIO(),
+        )
+
+        self.assertFalse(PlayerQualifyingResult.objects.exists())
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class SeasonStandingsTieBreakersTests(WeekendPagesFixture, TestCase):
+    """#168, E.2: with the same points, one test per tie-breaker, the two
+    players equal on all the previous ones. «Giocatore» enrolled first."""
+
+    def setUp(self):
+        super().setUp()
+        self.me = ChampionshipPlayer.objects.get(user=self.user)
+        self.other = ChampionshipPlayer.objects.create(
+            user=get_user_model().objects.create_user(
+                username="bruno", email="bruno@example.com", password="pw123456!"
+            ),
+            championship=self.championship,
+            league=self.league,
+            player_name="bruno",
+        )
+
+    def _ranked(self):
+        return [
+            player.player_name
+            for player, _ in standings.rank_season_players(
+                ChampionshipPlayer.objects.filter(championship=self.championship)
+            )
+        ]
+
+    def _gp(self, player, points):
+        PlayerRaceResult.objects.create(
+            player=player,
+            race=self.regular_race,
+            credit_spent=0,
+            fia_points=0,
+            total_points=points,
+        )
+
+    def test_points_come_first(self):
+        ChampionshipPlayer.objects.filter(id=self.me.id).update(total_score=10)
+        PlayerQualifyingResult.objects.create(
+            player=self.other, qualifying=self.regular_qualifying, qualifying_points=500
+        )
+
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_1_more_qualifying_points(self):
+        PlayerQualifyingResult.objects.create(
+            player=self.other, qualifying=self.regular_qualifying, qualifying_points=100
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_2_fewer_sucate(self):
+        self._gp(self.me, rules.SUCATA_POINTS)  # limit included
+        self._gp(self.other, rules.SUCATA_POINTS + 1)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_3_more_magate(self):
+        self._gp(self.me, rules.MAGATA_POINTS - 1)
+        self._gp(self.other, rules.MAGATA_POINTS)  # limit included
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_4_more_credits_left(self):
+        ChampionshipPlayer.objects.filter(id=self.other.id).update(
+            available_credit=self.me.available_credit + 1
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_5_enrollment_order(self):
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_pages_show_the_order_and_the_qualifying_points(self):
+        PlayerQualifyingResult.objects.create(
+            player=self.other, qualifying=self.regular_qualifying, qualifying_points=100
+        )
+        self.client.force_login(self.user)
+
+        for name in ("championship_general_standings", "championship_league_standings"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name, args=[self.championship.id]))
+
+                rows = response.context["standings_rows"]
+                self.assertEqual(
+                    [row["player"].player_name for row in rows], ["bruno", "Giocatore"]
+                )
+                self.assertEqual(rows[0]["values"]["qualifying_points"], "100")
+                self.assertContains(response, "Qualifica ∂")
+                self.assertContains(response, "A parità di punti")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class SprintStandingsTieBreakersTests(WeekendPagesFixture, TestCase):
+    """#169, D.3: with the same Sprint points, one test per tie-breaker, the
+    two players equal on all the previous ones. «Giocatore» enrolled first."""
+
+    def setUp(self):
+        super().setUp()
+        self.me = ChampionshipPlayer.objects.get(user=self.user)
+        self.other = ChampionshipPlayer.objects.create(
+            user=get_user_model().objects.create_user(
+                username="bruno", email="bruno@example.com", password="pw123456!"
+            ),
+            championship=self.championship,
+            league=self.league,
+            player_name="bruno",
+        )
+
+    def _ranked(self):
+        return [
+            player.player_name
+            for player, _ in standings.rank_sprint_players(
+                ChampionshipPlayer.objects.filter(championship=self.championship)
+            )
+        ]
+
+    def _sprint(self, player, *, fia=0, bonus=0, spent=0):
+        PlayerRaceResult.objects.create(
+            player=player,
+            race=self.sprint_race,
+            credit_spent=spent,
+            fia_points=fia,
+            point_modifier=bonus,
+            total_points=fia + bonus,
+        )
+
+    def _sprint_qualifying_choice(self, player, *, started):
+        self.sprint_weekend.sprint_qualifying_start = timezone.now() + timedelta(
+            hours=-1 if started else 1
+        )
+        self.sprint_weekend.save()
+        for slot in ("sq1", "sq2"):  # several rows, one choice
+            PlayerSprintQualifyingChoice.objects.create(
+                player=player,
+                qualifying=self.sprint_qualifying,
+                driver=Driver.objects.get(api_id=f"drv-smoke-{slot[-1]}"),
+                selection_slot=slot,
+            )
+
+    def test_points_come_first(self):
+        self._sprint(self.me, fia=1)
+        self._sprint_qualifying_choice(self.other, started=True)
+
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_1_more_sprint_race_choices(self):
+        self._sprint(self.other)  # chose, 0 points
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_2_more_sprint_qualifying_choices(self):
+        self._sprint_qualifying_choice(self.other, started=True)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_2_a_future_sprint_qualifying_choice_does_not_count(self):
+        self._sprint_qualifying_choice(self.other, started=False)
+
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_3_more_sprint_qualifying_bonus(self):
+        self._sprint(self.me, fia=3)
+        self._sprint(self.other, fia=1, bonus=2)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_4_fewer_credits_spent_in_the_sprints(self):
+        self._sprint(self.me, spent=20)
+        self._sprint(self.other, spent=10)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_5_more_credits_left(self):
+        ChampionshipPlayer.objects.filter(id=self.other.id).update(
+            available_credit=self.me.available_credit + 1
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_6_enrollment_order(self):
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_page_shows_the_order_and_the_tie_breakers(self):
+        self._sprint_qualifying_choice(self.other, started=True)
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("championship_sprint_standings", args=[self.championship.id])
+        )
+
+        rows = response.context["standings_rows"]
+        self.assertEqual(
+            [row["player"].player_name for row in rows], ["bruno", "Giocatore"]
+        )
+        self.assertEqual(rows[0]["values"]["sprint_qualifying_choices"], "1")
+        self.assertContains(response, "Qualifiche Sprint")
+        self.assertContains(response, "A parità di punti")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class QualifyingStandingsTieBreakersTests(WeekendPagesFixture, TestCase):
+    """#169: qualifying standings by ∂, then the general tie-breakers.
+    «Giocatore» enrolled first."""
+
+    def setUp(self):
+        super().setUp()
+        self.me = ChampionshipPlayer.objects.get(user=self.user)
+        self.other = ChampionshipPlayer.objects.create(
+            user=get_user_model().objects.create_user(
+                username="bruno", email="bruno@example.com", password="pw123456!"
+            ),
+            championship=self.championship,
+            league=self.league,
+            player_name="bruno",
+        )
+
+    def _ranked(self):
+        return [
+            player.player_name
+            for player, _ in standings.rank_qualifying_players(
+                ChampionshipPlayer.objects.filter(championship=self.championship)
+            )
+        ]
+
+    def _gp(self, player, points):
+        PlayerRaceResult.objects.create(
+            player=player,
+            race=self.regular_race,
+            credit_spent=0,
+            fia_points=0,
+            total_points=points,
+        )
+
+    def test_qualifying_points_come_first_not_the_general_points(self):
+        ChampionshipPlayer.objects.filter(id=self.me.id).update(total_score=100)
+        PlayerQualifyingResult.objects.create(
+            player=self.other, qualifying=self.regular_qualifying, qualifying_points=10
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_fewer_sucate(self):
+        self._gp(self.me, rules.SUCATA_POINTS)
+        self._gp(self.other, rules.SUCATA_POINTS + 1)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_more_magate(self):
+        self._gp(self.me, rules.MAGATA_POINTS - 1)
+        self._gp(self.other, rules.MAGATA_POINTS)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_more_credits_left(self):
+        ChampionshipPlayer.objects.filter(id=self.other.id).update(
+            available_credit=self.me.available_credit + 1
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_enrollment_order(self):
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_page_follows_the_order(self):
+        self._gp(self.me, rules.SUCATA_POINTS)
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("championship_qualifying_standings", args=[self.championship.id])
+        )
+
+        self.assertEqual(
+            [row["player"].player_name for row in response.context["standings_rows"]],
+            ["bruno", "Giocatore"],
+        )
+        self.assertContains(response, "A parità di punti")
 
 
 class ProductionHstsTests(TestCase):

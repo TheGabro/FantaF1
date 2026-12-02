@@ -486,6 +486,9 @@ class PlayerQualifyingPenalty(models.Model):
     burned_driver = models.ForeignKey(
         Driver, on_delete=models.PROTECT, null=True, blank=True
     )
+    # Credits taken from the player right after the qualifying, apart from the
+    # Grand Prix choice: the pupillo and the discounts never offset it
+    credit_charged = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -557,6 +560,25 @@ class PlayerRaceResult(models.Model):
         return (
             f"{self.player.player_name} - {self.race.weekend}: {self.total_points} pts"
         )
+
+
+class PlayerQualifyingResult(models.Model):
+    """Qualifying points (∂) of a player for a qualifying (D.1.d, #166).
+
+    Saved when the qualifying results are processed, only for the players who
+    chose: a missed choice is worth 0 ∂ and has no row.
+    """
+
+    player = models.ForeignKey(ChampionshipPlayer, on_delete=models.CASCADE)
+    qualifying = models.ForeignKey(Qualifying, on_delete=models.CASCADE)
+    qualifying_points = models.PositiveIntegerField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("player", "qualifying")]
+
+    def __str__(self):
+        return f"{self.player.player_name} - {self.qualifying}: {self.qualifying_points} ∂"
 
 
 class Status(models.TextChoices):
