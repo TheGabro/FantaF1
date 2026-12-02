@@ -687,45 +687,24 @@ def championship_sprint_standings(request, championship_id):
         request, championship_id, "standings_sprint"
     )
 
-    stats_by_player = {
-        row["player_id"]: row
-        for row in (
-            PlayerRaceResult.objects.filter(
-                player__championship=championship, race__type="sprint"
-            )
-            .values("player_id")
-            .annotate(
-                points=Sum("total_points"),
-                fia_points=Sum("fia_points"),
-                bonus=Sum("point_modifier"),
-                races=Count("id"),
-                spent=Sum("credit_spent"),
-            )
-        )
-    }
-
     players = ChampionshipPlayer.objects.filter(
         championship=championship
     ).select_related("league")
 
-    rows = []
-    for player in players:
-        stats = stats_by_player.get(player.id) or {}
-        points = stats.get("points") or 0
-        rows.append(
-            {
-                "player": player,
-                "sort_key": points,
-                "values": {
-                    "points": _number(points),
-                    "fia_points": _number(stats.get("fia_points") or 0),
-                    "bonus": _number(stats.get("bonus") or 0),
-                    "races": _number(stats.get("races") or 0),
-                    "spent": _number(stats.get("spent") or 0),
-                },
-            }
-        )
-    rows.sort(key=lambda row: row["sort_key"], reverse=True)
+    # Ordine e statistiche dal servizio: punti e spareggi D.3 (#169)
+    rows = [
+        {
+            "player": player,
+            "values": {
+                "points": _number(stats["points"]),
+                "fia_points": _number(stats["fia_points"]),
+                "bonus": _number(stats["bonus"]),
+                "races": _number(stats["races"]),
+                "spent": _number(stats["spent"]),
+            },
+        }
+        for player, stats in standings.rank_sprint_players(players)
+    ]
 
     return _render_standings(
         request,
