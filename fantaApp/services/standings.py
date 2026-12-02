@@ -1,6 +1,6 @@
 """
 Order of the standings with the rulebook tie-breakers: general and league
-(E.2, #168), Sprint championship (D.3, #169).
+(E.2, #168), Sprint championship (D.3, #169), qualifying (E.3, #169).
 """
 
 from django.db.models import Count, Q, Sum
@@ -74,12 +74,36 @@ def rank_season_players(players) -> list[tuple]:
         key=lambda item: (
             -item[0].total_score,
             -item[1]["qualifying_points"],
-            item[1]["sucate"],
-            -item[1]["magate"],
-            -item[0].available_credit,
-            item[0].joined_at,
-            item[0].id,  # same enrollment instant: the first saved wins
+            *_season_tie_breakers(*item),
         )
+    )
+    return ranked
+
+
+def _season_tie_breakers(player, stats) -> tuple:
+    """E.2 tie-breakers after the qualifying points: fewer sucate, more
+    magate, more credits left, earlier enrollment."""
+    return (
+        stats["sucate"],
+        -stats["magate"],
+        -player.available_credit,
+        player.joined_at,
+        player.id,  # same enrollment instant: the first saved wins
+    )
+
+
+def rank_qualifying_players(players) -> list[tuple]:
+    """
+    Order the players of the qualifying standings (E.3) by qualifying points.
+    The rulebook gives no tie-breakers here: the general ones after the
+    qualifying points apply (project decision, #169).
+
+    Returns:
+        [(player, stats)] like rank_season_players.
+    """
+    ranked = rank_season_players(players)
+    ranked.sort(
+        key=lambda item: (-item[1]["qualifying_points"], *_season_tie_breakers(*item))
     )
     return ranked
 
