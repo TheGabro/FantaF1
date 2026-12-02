@@ -69,6 +69,8 @@ from .services import costs
 from .services import credit_consolidation as su
 from .services import player_scoring
 from .services import enrollment
+from .services import rules
+from .services import standings
 from .services import join_requests
 
 
@@ -7768,3 +7770,93 @@ class PlayerQualifyingPointsTests(TestCase):
         )
 
         self.assertFalse(PlayerQualifyingResult.objects.exists())
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class SeasonStandingsTieBreakersTests(WeekendPagesFixture, TestCase):
+    """#168, E.2: with the same points, one test per tie-breaker, the two
+    players equal on all the previous ones. «Giocatore» enrolled first."""
+
+    def setUp(self):
+        super().setUp()
+        self.me = ChampionshipPlayer.objects.get(user=self.user)
+        self.other = ChampionshipPlayer.objects.create(
+            user=get_user_model().objects.create_user(
+                username="bruno", email="bruno@example.com", password="pw123456!"
+            ),
+            championship=self.championship,
+            league=self.league,
+            player_name="bruno",
+        )
+
+    def _ranked(self):
+        return [
+            player.player_name
+            for player, _ in standings.rank_season_players(
+                ChampionshipPlayer.objects.filter(championship=self.championship)
+            )
+        ]
+
+    def _gp(self, player, points):
+        PlayerRaceResult.objects.create(
+            player=player,
+            race=self.regular_race,
+            credit_spent=0,
+            fia_points=0,
+            total_points=points,
+        )
+
+    def test_points_come_first(self):
+        ChampionshipPlayer.objects.filter(id=self.me.id).update(total_score=10)
+        PlayerQualifyingResult.objects.create(
+            player=self.other, qualifying=self.regular_qualifying, qualifying_points=500
+        )
+
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_1_more_qualifying_points(self):
+        PlayerQualifyingResult.objects.create(
+            player=self.other, qualifying=self.regular_qualifying, qualifying_points=100
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_2_fewer_sucate(self):
+        self._gp(self.me, rules.SUCATA_POINTS)  # limit included
+        self._gp(self.other, rules.SUCATA_POINTS + 1)
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_3_more_magate(self):
+        self._gp(self.me, rules.MAGATA_POINTS - 1)
+        self._gp(self.other, rules.MAGATA_POINTS)  # limit included
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_4_more_credits_left(self):
+        ChampionshipPlayer.objects.filter(id=self.other.id).update(
+            available_credit=self.me.available_credit + 1
+        )
+
+        self.assertEqual(self._ranked(), ["bruno", "Giocatore"])
+
+    def test_5_enrollment_order(self):
+        self.assertEqual(self._ranked(), ["Giocatore", "bruno"])
+
+    def test_pages_show_the_order_and_the_qualifying_points(self):
+        PlayerQualifyingResult.objects.create(
+            player=self.other, qualifying=self.regular_qualifying, qualifying_points=100
+        )
+        self.client.force_login(self.user)
+
+        for name in ("championship_general_standings", "championship_league_standings"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name, args=[self.championship.id]))
+
+                rows = response.context["standings_rows"]
+                self.assertEqual(
+                    [row["player"].player_name for row in rows], ["bruno", "Giocatore"]
+                )
+                self.assertEqual(rows[0]["values"]["qualifying_points"], "100")
+                self.assertContains(response, "Qualifica ∂")
+                self.assertContains(response, "A parità di punti")
