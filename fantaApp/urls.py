@@ -1,7 +1,14 @@
 from django.urls import path
 from django.views.generic import RedirectView
 
-from fantaApp.views import auth, dashboard, invites, qualifying_results, weekend
+from fantaApp.views import (
+    auth,
+    dashboard,
+    invites,
+    qualifying_results,
+    sprint_qualifying_results,
+    weekend,
+)
 from fantaApp.views.site import race_results as site_race_results
 from fantaApp.views.account import overview as account_overview
 from fantaApp.views.account import profile as account_profile
@@ -202,6 +209,13 @@ urlpatterns = [
         "qualifying/race/<int:event_id>/results/",
         qualifying_results.race_qualifying_results,
         name="race_qualifying_results",
+    ),
+    # 6d. Risultati delle Qualifiche Sprint del venerdì (#197)
+    path(
+        "championships/<int:championship_id>/weekends/<int:weekend_id>/"
+        "qualifying/sprint/<int:event_id>/results/",
+        sprint_qualifying_results.sprint_qualifying_results,
+        name="sprint_race_qualifying_results",
     ),
     # Scelte dei giocatori nel Gran Premio, dal via (#203)
     path(

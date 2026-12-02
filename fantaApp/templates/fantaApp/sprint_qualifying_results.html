@@ -1,0 +1,130 @@
+{% extends 'fantaApp/championship_flow_base.html' %}
+
+{% block title %}{{ weekend.event_name }} · Risultati Qualifiche Sprint — Fanta F1{% endblock %}
+
+{% block championship_content %}
+{% include "fantaApp/_breadcrumb.html" %}
+
+<h2 class="heading mb-4">
+  {{ weekend.event_name }} · <span class="text-warn">Risultati Qualifiche Sprint</span>
+</h2>
+
+{# I risultati delle altre sessioni del weekend (#283) #}
+{% include "fantaApp/_session_bar.html" %}
+
+{# Stato delle Qualifiche Sprint dal via, finché mancano i risultati (#197) #}
+{% if session_state == "running" %}
+  <div class="card-pad mb-5 border-accent/40" role="status">
+    <p class="font-bold text-accent">⏱ Qualifica in corso</p>
+    <p class="mt-1 text-muted">La classifica arriva a fine sessione.</p>
+  </div>
+{% elif session_state == "waiting_results" %}
+  <div class="card-pad mb-5 border-warn/40" role="status">
+    <p class="font-bold text-warn">Risultati non ancora pubblicati</p>
+    <p class="mt-1 text-muted">La qualifica è finita: la classifica compare qui appena viene importata.</p>
+  </div>
+{% endif %}
+
+<div class="grid items-start gap-6 {% if results and player %}lg:grid-cols-3{% endif %}">
+  {% if results %}
+  <!-- Classifica ufficiale -->
+  <div class="card overflow-x-auto {% if player %}lg:col-span-2{% endif %}">
+    <table class="table-clean min-w-[560px]">
+      <thead>
+        <tr>
+          <th class="w-16 !text-center">Pos.</th>
+          <th>Pilota</th>
+          <th class="!text-right">SQ1</th>
+          <th class="!text-right">SQ2</th>
+          <th class="!text-right">SQ3</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for result in results %}
+        <tr {% if result.picked_slot %}class="row-selected"{% endif %}>
+          <td class="text-center">
+            <span class="pos-badge {% if result.position == 1 %}!bg-accent-strong !text-white !border-accent-strong{% endif %}">
+              {% if result.position %}P{{ result.position }}{% else %}—{% endif %}
+            </span>
+          </td>
+          <td class="team-{{ result.driver.team.short_name|slugify }}">
+            <span class="team-chip {% if result.picked_slot %}text-accent{% endif %}">
+              {{ result.driver.first_name }} {{ result.driver.last_name }}
+            </span>
+            <span class="note ml-1">{{ result.driver.team.short_name }}</span>
+            {% if result.picked_slot %}<span class="badge-accent ml-1">Tuo · {{ result.picked_slot }}</span>{% endif %}
+          </td>
+          <td class="text-right tabular-nums">{{ result.q1|default:"—" }}</td>
+          <td class="text-right tabular-nums">{{ result.q2|default:"—" }}</td>
+          <td class="text-right tabular-nums">{{ result.q3|default:"—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {# Pannello del giocatore: chi non gioca il campionato vede solo la classifica. #}
+  {% if player %}
+  <aside class="card-pad {% if results %}lg:sticky lg:top-20{% else %}max-w-md{% endif %}">
+    <h3 class="section-title mb-4">Il tuo pronostico</h3>
+
+    {% if pick %}
+      {% comment %}
+      Esiti a cascata dal livello del servizio, sulla griglia della Sprint
+      (penalità incluse): ✓ fino al livello raggiunto, ✗ dopo.
+      {% endcomment %}
+      <ul class="space-y-3">
+        {% for slot in pick.slots %}
+          <li class="rounded-lg border border-line bg-surface p-3">
+            <div class="flex items-center justify-between gap-2">
+              <p class="label">{{ slot.label }}</p>
+              {% if slot.hit is not None %}
+                <span class="{% if slot.hit %}badge-ok{% else %}badge-muted{% endif %} shrink-0">
+                  <span aria-hidden="true">{% if slot.hit %}✓{% else %}✗{% endif %}</span>
+                  {{ slot.code }}<span class="sr-only">: {% if slot.hit %}indovinato{% else %}non indovinato{% endif %}</span>
+                </span>
+              {% endif %}
+            </div>
+            {% if slot.driver %}
+              <p class="team-{{ slot.driver.team.short_name|slugify }} mt-1">
+                <span class="team-chip">{{ slot.driver.first_name }} {{ slot.driver.last_name }}</span>
+                <span class="note ml-1">{{ slot.driver.team.short_name }}</span>
+              </p>
+              {% if pick.grid_available %}
+                <p class="note mt-0.5">Griglia della Sprint: {% if slot.grid_position %}P{{ slot.grid_position }}{% else %}—{% endif %}</p>
+              {% endif %}
+            {% else %}
+              <p class="note mt-1">Nessun pronostico</p>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+
+      <div class="mt-4 border-t border-line pt-3">
+        <p class="font-semibold">Sulla Sprint <span class="note font-normal">· griglia, penalità incluse</span></p>
+        {% if pick.grid_available %}
+          <dl class="mt-2 space-y-1">
+            <div class="flex items-center justify-between">
+              <dt class="note">Punti bonus sulla Sprint</dt>
+              <dd class="text-xl font-black {% if pick.points_modifier %}text-ok{% endif %}">+{{ pick.points_modifier }}</dd>
+            </div>
+            <div class="flex items-center justify-between">
+              <dt class="note">Fantamilioni sulla Sprint</dt>
+              <dd class="font-bold {% if pick.credit_discount %}text-ok{% endif %}">{% if pick.credit_discount %}sconto {{ pick.credit_discount }} FM{% else %}nessuno sconto{% endif %}</dd>
+            </div>
+          </dl>
+        {% else %}
+          <p class="note mt-1">Esiti e bonus sono in arrivo: si conoscono con la griglia di partenza della Sprint.</p>
+        {% endif %}
+        <p class="note mt-3">A cascata: SQ2 vale solo con SQ1 indovinato, SQ3 solo con SQ1 e SQ2.</p>
+      </div>
+    {% else %}
+      <div class="rounded-lg border border-dashed border-line p-3 text-muted">
+        Nessun pronostico per queste Qualifiche Sprint.
+      </div>
+    {% endif %}
+  </aside>
+  {% endif %}
+</div>
+{% endblock %}

@@ -74,8 +74,7 @@ def results_session_bar(request, championship, weekend, current, sessions):
     """Barra delle sessioni nei risultati (#283): i risultati di un'altra
     sessione del weekend, senza il riepilogo (non ci sono risultati del weekend
     intero). Per tutti, come le pagine dei risultati; i link tengono la pagina
-    di partenza del percorso. Le Qualifiche Sprint restano spente finché non
-    hanno i loro risultati (#197)."""
+    di partenza del percorso."""
     return _session_items(
         championship,
         weekend,
