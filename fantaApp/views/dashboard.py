@@ -839,8 +839,10 @@ def championship_calendar(request, championship_id):
     championship, _, context = _section_context(request, championship_id, "calendar")
 
     # select_related: il template legge w.circuit.name per ogni weekend
+    # ponytail: cancelled weekends are hidden (#161); showing them as not
+    # clickable and marked "Cancellato" is a possible future improvement
     context["weekends"] = (
-        Weekend.objects.filter(season=championship.year)
+        Weekend.objects.filter(season=championship.year, deleted_at__isnull=True)
         .select_related("circuit")
         .order_by("round_number")
     )
@@ -924,9 +926,9 @@ def _mark_missing_grids(sessions):
 
 
 def _season_weekends(season):
-    """Weekend della stagione, pronti per _weekend_sessions()."""
+    """Weekend della stagione non cancellati (#161), pronti per _weekend_sessions()."""
     return (
-        Weekend.objects.filter(season=season)
+        Weekend.objects.filter(season=season, deleted_at__isnull=True)
         .select_related("circuit")
         .prefetch_related("races", "qualifyings")
         .order_by("round_number")

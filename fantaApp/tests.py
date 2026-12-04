@@ -3995,6 +3995,44 @@ class LeaveChampionshipTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class CancelledWeekendPagesTests(WeekendPagesFixture, TestCase):
+    """#161: a cancelled Grand Prix disappears from the championship pages."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        self.sprint_weekend.deleted_at = timezone.now()
+        self.sprint_weekend.save(update_fields=["deleted_at"])
+
+    def test_season_pages_do_not_list_it(self):
+        for name in ("championship_calendar", "championship_next_weekend"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name, args=[self.championship.id]))
+
+                self.assertContains(response, "GP Regular")
+                self.assertNotContains(response, "GP Sprint")
+
+    def test_my_choices_does_not_count_it_as_skipped(self):
+        past = timezone.now() - timedelta(days=30)
+        Weekend.objects.update(
+            sprint_qualifying_start=past, sprint_start=past, qualifying_start=past, race_start=past
+        )
+
+        response = self.client.get(
+            reverse("championship_my_choices", args=[self.championship.id])
+        )
+
+        self.assertEqual(response.context["skipped_weekends"], [self.regular_weekend])
+
+    def test_weekend_page_is_not_found(self):
+        response = self.client.get(
+            reverse("weekend_details", args=[self.championship.id, self.sprint_weekend.id])
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class WeekendBreadcrumbTests(WeekendPagesFixture, TestCase):
     """#63: percorso campionato › partenza › weekend › sessione sulle pagine del
     weekend; #156: il secondo livello è la pagina da cui si è partiti."""
