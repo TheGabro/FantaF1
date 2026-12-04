@@ -326,12 +326,12 @@ ENROLLMENT_CLOSES_BEFORE = timedelta(days=7)
 # ============================================================================
 # Season budget (G, #161, #341)
 # Every player starts with STARTING_CREDIT; each cancelled Grand Prix takes
-# CANCELLED_GP_CREDIT from the credits still available, given back if the
-# Grand Prix is recovered.
+# CANCELLED_GP_CREDIT from the credits still available (even below zero),
+# given back if the Grand Prix is recovered.
 # Once per season a choice may take the balance below zero, down to
 # MIN_CREDIT (the last outbrake); after it no choice may go below zero.
 # ============================================================================
 
 STARTING_CREDIT = 2000
-CANCELLED_GP_CREDIT = 75
+CANCELLED_GP_CREDIT = 85
 MIN_CREDIT = -30

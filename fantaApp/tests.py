@@ -1413,14 +1413,16 @@ class CancelledGrandPrixCreditTests(TestCase):
         self.assertEqual(su.apply_cancelled_gp_credits(season=2026), [])
         self.assertEqual(self._credits(), [2000, 30])
 
-    def test_cancelled_gp_take_the_credit_down_to_zero(self):
+    def test_cancelled_gp_take_the_credit_even_below_zero(self):
+        # #341: the full amount, so a recovery gives back exactly what was taken
+        gp = rules.CANCELLED_GP_CREDIT
         self._cancel(self.weekends[0])
         su.apply_cancelled_gp_credits(season=2026)
-        self.assertEqual(self._credits(), [1925, 0])
+        self.assertEqual(self._credits(), [2000 - gp, 30 - gp])
 
         self._cancel(self.weekends[1])
         su.apply_cancelled_gp_credits(season=2026)
-        self.assertEqual(self._credits(), [1850, 0])
+        self.assertEqual(self._credits(), [2000 - 2 * gp, 30 - 2 * gp])
         self.championship.refresh_from_db()
         self.assertEqual(self.championship.cancelled_gp_applied, 2)
 
@@ -1428,8 +1430,9 @@ class CancelledGrandPrixCreditTests(TestCase):
         self._cancel(*self.weekends[:2])
         su.apply_cancelled_gp_credits(season=2026)
 
+        gp = rules.CANCELLED_GP_CREDIT
         self.assertEqual(su.apply_cancelled_gp_credits(season=2026), [])
-        self.assertEqual(self._credits(), [1850, 0])
+        self.assertEqual(self._credits(), [2000 - 2 * gp, 30 - 2 * gp])
 
     def test_recovered_gp_gives_the_credit_back(self):
         self._cancel(*self.weekends[:2])
@@ -1437,7 +1440,24 @@ class CancelledGrandPrixCreditTests(TestCase):
 
         self._cancel(self.weekends[0], cancelled=False)
         su.apply_cancelled_gp_credits(season=2026)
-        self.assertEqual(self._credits(), [1925, 75])
+        gp = rules.CANCELLED_GP_CREDIT
+        self.assertEqual(self._credits(), [2000 - gp, 30 - gp])
+
+    def test_cancelled_and_recovered_gp_leave_the_last_outbrake(self):
+        """#341: 30 -> 30 - GP -> 30, the last outbrake stays used."""
+        poor = self.players[1]
+        poor.last_outbrake_race = Race.objects.create(weekend=self.weekends[2])
+        poor.save(update_fields=["last_outbrake_race"])
+
+        self._cancel(self.weekends[0])
+        su.apply_cancelled_gp_credits(season=2026)
+        self.assertEqual(self._credits()[1], 30 - rules.CANCELLED_GP_CREDIT)
+
+        self._cancel(self.weekends[0], cancelled=False)
+        su.apply_cancelled_gp_credits(season=2026)
+        poor.refresh_from_db()
+        self.assertEqual(poor.available_credit, 30)
+        self.assertIsNotNone(poor.last_outbrake_race_id)
 
     def test_other_seasons_are_untouched(self):
         self._cancel(self.weekends[0])
@@ -1479,7 +1499,10 @@ class CancelledGrandPrixCreditTests(TestCase):
         with self.assertRaises(transaction.TransactionManagementError):
             call_command("apply_cancelled_gp_credits", season=2026, dry_run=True, stdout=out)
 
-        self.assertIn("rich (Coppa (2026)): 2000 -> 1925", out.getvalue())
+        self.assertIn(
+            f"rich (Coppa (2026)): 2000 -> {2000 - rules.CANCELLED_GP_CREDIT}",
+            out.getvalue(),
+        )
         self.assertEqual(self._credits(), [2000, 30])
 
 
@@ -1541,7 +1564,9 @@ class SyncCancelledWeekendsTests(TestCase):
             self._meeting((2026, 10, 2), (2026, 10, 4), False),
         ])
 
-        self.assertEqual(self._state(), (True, False, 1925))
+        self.assertEqual(
+            self._state(), (True, False, 2000 - rules.CANCELLED_GP_CREDIT)
+        )
 
     def test_flag_gone_recovers_the_weekend(self):
         self._sync([self._meeting((2026, 4, 10), (2026, 4, 12), True)])
@@ -1558,7 +1583,9 @@ class SyncCancelledWeekendsTests(TestCase):
 
         self._sync([meeting])
 
-        self.assertEqual(self._state(), (True, False, 1925))
+        self.assertEqual(
+            self._state(), (True, False, 2000 - rules.CANCELLED_GP_CREDIT)
+        )
 
     def test_meeting_without_weekend_is_only_reported(self):
         out = self._sync([self._meeting((2026, 5, 1), (2026, 5, 3), False, name="Miami Grand Prix")])
@@ -1947,7 +1974,7 @@ class CreateChampionshipTests(TestCase):
         )
 
     def test_new_player_credit_is_net_of_the_cancelled_gp(self):
-        # #161: 2 GP already cancelled -> 2000 - 2 x 75
+        # #161: 2 GP already cancelled -> 2000 - 2 x CANCELLED_GP_CREDIT
         championship = Championship.objects.create(
             name="Coppa Ridotta", year=2026, cancelled_gp_applied=2
         )
@@ -1955,7 +1982,9 @@ class CreateChampionshipTests(TestCase):
         player = ChampionshipPlayer.objects.create(
             user=self.user, championship=championship, league=league, player_name="Dave"
         )
-        self.assertEqual(player.available_credit, 1850)
+        self.assertEqual(
+            player.available_credit, 2000 - 2 * rules.CANCELLED_GP_CREDIT
+        )
 
         # A credit given on creation is kept
         other = get_user_model().objects.create_user(
@@ -2269,14 +2298,16 @@ class InviteAndJoinTests(TestCase):
         self.assertNotContains(response, "Lega Estranea")
 
     def test_join_page_shows_the_credit_net_of_the_cancelled_gp(self):
-        # #161: 2 GP already cancelled -> 2000 - 2 x 75
+        # #161: 2 GP already cancelled -> 2000 - 2 x CANCELLED_GP_CREDIT
         self.championship.cancelled_gp_applied = 2
         self.championship.save(update_fields=["cancelled_gp_applied"])
         self.client.force_login(self.guest)
 
         response = self.client.get(self.join_url)
 
-        self.assertContains(response, "Parti con 1850 fantamilioni")
+        self.assertContains(
+            response, f"Parti con {2000 - 2 * rules.CANCELLED_GP_CREDIT} fantamilioni"
+        )
 
     def test_join_creates_the_player_in_the_selected_league(self):
         self.client.force_login(self.guest)
