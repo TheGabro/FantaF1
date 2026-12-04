@@ -5,10 +5,16 @@ Reads the OpenF1 meetings of the season and marks as cancelled (Weekend.deleted_
 the weekends OpenF1 flags with is_cancelled, or unmarks them when the flag is gone.
 Then aligns the players' credits with the `apply_cancelled_gp_credits` command (#161).
 
-A meeting is matched to the weekend whose race starts inside it: the name is not
-enough, in 2026 there are two "Bahrain Grand Prix". A meeting with no weekend
-(e.g. a Grand Prix moved to another date) is only reported: handle it by hand.
+A meeting is matched to the weekend whose race day (UTC) falls inside the meeting
+days: the name is not enough, in 2026 there are two "Bahrain Grand Prix". Days, not
+times: the calendar keeps the planned start, OpenF1 the actual one (Miami 2026
+started 3 hours early and its meeting ends before the planned start).
+
+A meeting with no weekend (e.g. a Grand Prix moved to another date) is only
+reported: handle it by hand.
 """
+
+from datetime import timezone as dt_timezone
 
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
@@ -18,6 +24,10 @@ from django.utils import timezone
 from fantaApp.models import Weekend
 from fantaApp.services.sources.base import ResultsNotAvailable
 from fantaApp.services.sources.openF1Source import get_meetings
+
+
+def _day(moment):
+    return moment.astimezone(dt_timezone.utc).date()
 
 
 class Command(BaseCommand):
@@ -45,7 +55,11 @@ class Command(BaseCommand):
         ]
         for meeting in meetings:
             weekend = next(
-                (w for w in weekends if meeting["start"] <= w.race_start <= meeting["end"]),
+                (
+                    w
+                    for w in weekends
+                    if _day(meeting["start"]) <= _day(w.race_start) <= _day(meeting["end"])
+                ),
                 None,
             )
             if weekend is None:
