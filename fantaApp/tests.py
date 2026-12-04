@@ -2120,6 +2120,16 @@ class InviteAndJoinTests(TestCase):
         self.assertContains(response, "Serie B")
         self.assertNotContains(response, "Lega Estranea")
 
+    def test_join_page_shows_the_credit_net_of_the_cancelled_gp(self):
+        # #161: 2 GP already cancelled -> 2000 - 2 x 75
+        self.championship.cancelled_gp_applied = 2
+        self.championship.save(update_fields=["cancelled_gp_applied"])
+        self.client.force_login(self.guest)
+
+        response = self.client.get(self.join_url)
+
+        self.assertContains(response, "Parti con 1850 fantamilioni")
+
     def test_join_creates_the_player_in_the_selected_league(self):
         self.client.force_login(self.guest)
 
@@ -3216,12 +3226,13 @@ class GameRulesPageTests(WeekendPagesFixture, TestCase):
     def test_numbers_come_from_the_rules(self):
         from .services import rules
 
-        with patch.object(rules, "PUPILLO_DISCOUNT_STEP", 7), patch.dict(
-            rules.MULTI_CHOICE_SLOT_SIZES, {"q1_pass": 9}
-        ):
+        with patch.object(rules, "PUPILLO_DISCOUNT_STEP", 7), patch.object(
+            rules, "CANCELLED_GP_CREDIT", 60
+        ), patch.dict(rules.MULTI_CHOICE_SLOT_SIZES, {"q1_pass": 9}):
             response = self.client.get(reverse("game_rules"))
 
         self.assertContains(response, "sconta 7 fantamilioni")
+        self.assertContains(response, "si tolgono 60")
         self.assertContains(response, "Si pronosticano 9 piloti che passano il Q1")
 
     def test_championship_info_links_to_the_rules(self):

@@ -110,6 +110,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
         <summary class="cursor-pointer font-semibold">Quanti fantamilioni ho?</summary>
         <p class="mt-2 text-muted">
           {{ rulebook.starting_credit }} per tutta la stagione: devono bastare per tutte le gare.
+          Ogni Gran Premio cancellato ne toglie {{ rulebook.cancelled_gp_credit }}, che tornano se viene recuperato.
           <a href="{% url 'game_rules' %}#fantamilioni" class="text-accent">Fantamilioni →</a>
         </p>
       </details>
