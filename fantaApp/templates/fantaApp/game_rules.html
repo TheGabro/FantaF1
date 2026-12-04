@@ -59,6 +59,11 @@ tabelle di services/rules.py usate dal calcolo: non possono divergere dal gioco.
         partenza della gara. Le qualifiche non costano nulla, ma il loro esito cambia il costo della gara
         che segue.
       </p>
+      <p class="mt-2 text-muted">
+        Se un Gran Premio viene cancellato, a ogni giocatore si tolgono {{ rulebook.cancelled_gp_credit }}
+        fantamilioni da quelli rimasti, senza mai scendere sotto zero; se il Gran Premio viene recuperato,
+        tornano indietro. Chi si iscrive dopo una cancellazione parte già con i fantamilioni ridotti.
+      </p>
     </section>
 
     <section id="qualifiche-classico" class="card scroll-mt-24">

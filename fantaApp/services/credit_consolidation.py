@@ -1,7 +1,7 @@
 from django.db import transaction
 
-from ..models import ChampionshipPlayer, PlayerRaceChoice
-from . import helper
+from ..models import Championship, ChampionshipPlayer, PlayerRaceChoice, Weekend
+from . import helper, rules
 
 
 def consolidate_race_credits_if_started(*, race) -> int:
@@ -66,3 +66,33 @@ def consolidate_race_credits_if_started(*, race) -> int:
 @transaction.atomic
 def consolidate_race_credits(*, race):
     return consolidate_race_credits_if_started(race=race)
+
+
+@transaction.atomic
+def apply_cancelled_gp_credits(*, season) -> list:
+    """
+    Aligns the credits of every championship of `season` with the cancelled
+    Grand Prix (Weekend.deleted_at, #161): CANCELLED_GP_CREDIT is taken for
+    each new cancellation and given back for each recovered Grand Prix.
+
+    Safe to run again: Championship.cancelled_gp_applied records what was applied.
+
+    Returns:
+        (player, old credit, new credit) for every player whose credit changed.
+    """
+    cancelled = Weekend.objects.filter(season=season, deleted_at__isnull=False).count()
+    changes = []
+    for championship in Championship.objects.select_for_update().filter(year=season):
+        delta = (cancelled - championship.cancelled_gp_applied) * rules.CANCELLED_GP_CREDIT
+        if not delta:
+            continue
+        for player in championship.participants.select_for_update():
+            old_credit = player.available_credit
+            # ponytail: a player stopped at 0 gets the full credit back on recovery,
+            # track the amount actually taken per player if that ever matters
+            player.available_credit = max(old_credit - delta, 0)
+            player.save(update_fields=["available_credit"])
+            changes.append((player, old_credit, player.available_credit))
+        championship.cancelled_gp_applied = cancelled
+        championship.save(update_fields=["cancelled_gp_applied"])
+    return changes

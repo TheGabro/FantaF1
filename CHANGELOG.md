@@ -8,6 +8,10 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Dipendenza `fastf1`.
 
 ### Added
+- Gran Premi cancellati (#161): un weekend con `deleted_at` è cancellato. A ogni giocatore della stagione si tolgono 75 fantamilioni per GP cancellato dai fantamilioni rimasti (mai sotto zero) e tornano se il GP viene recuperato; chi si iscrive dopo parte già dai fantamilioni ridotti. I numeri sono in `rules.py` (`STARTING_CREDIT`, `CANCELLED_GP_CREDIT`) e il campionato ricorda quante cancellazioni ha già applicato, quindi rilanciare non toglie due volte.
+- Comando `apply_cancelled_gp_credits --season <anno> [--dry-run]`: allinea i fantamilioni ai GP cancellati, da lanciare dopo aver segnato o tolto una cancellazione dall'admin.
+- Comando `sync_cancelled_weekends --season <anno> [--dry-run]`: legge da OpenF1 i meeting con `is_cancelled`, segna o recupera il weekend la cui gara cade nelle date del meeting e poi allinea i fantamilioni. I meeting senza un weekend nel calendario (per esempio un GP spostato) vengono solo segnalati.
+- Airflow: DAG giornaliero `fantaf1_cancelled_weekends`, lancia `sync_cancelled_weekends` per la stagione in corso e riprova fino a 3 volte, a 3 ore di distanza, se OpenF1 è bloccato da una sessione live.
 - Smoke test che apre ogni pagina del sito, da loggati e da anonimi; fallisce se si aggiunge una rotta senza coprirla.
 - Pagina del gioco su `/game/`, aperta a tutti: chi ha già un account trova il link ai suoi campionati al posto delle schede di iscrizione e accesso. `/` la mostra ancora ai visitatori anonimi finché non arriva la home del sito.
 - Classifica piloti F1 su `/standings/drivers/`, aperta a tutti: posizione, pilota, scuderia del weekend, vittorie e punti dopo l'ultimo round importato. Raggiungibile dalla home e dal footer.
@@ -19,6 +23,8 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Scheda Gestione del campionato, visibile solo ai manager: i giocatori iscritti divisi per lega. Un manager può nominare manager un altro giocatore del campionato o togliergli il ruolo, anche a sé stesso; il campionato resta sempre con almeno un manager. Tutti i manager hanno gli stessi poteri.
 
 ### Changed
+- GP cancellati (#161): il DAG e `process_pending_events` non elaborano i loro eventi, le scelte già fatte restano ma non prenotano fantamilioni, «Budget/gara» e «Proiezione» contano solo le gare che si corrono e le scadenze di iscrizione partono dal primo GP che si corre. Calendario, Prossimo weekend e Le mie scelte non li mostrano più e la loro pagina del weekend risponde 404.
+- Regolamento, domande frequenti, pagina del gioco e pagina di iscrizione leggono i fantamilioni iniziali da `rules.py`; la pagina di iscrizione mostra quelli del campionato, già ridotti dalle cancellazioni (#161).
 - Classifica qualifiche: a parità di punti qualifica valgono gli spareggi della classifica generale (meno sucate, più magate, più fantamilioni rimasti, ordine di iscrizione), perché il regolamento non ne prevede. Legenda aggiornata: i punti seguono la griglia di partenza del GP (#169).
 - Classifica Sprint: a parità di punti decidono, in ordine, più scelte nelle Sprint, più scelte nelle Qualifiche Sprint, più bonus delle Qualifiche Sprint, meno fantamilioni spesi nelle Sprint, più fantamilioni rimasti e l'ordine di iscrizione (regolamento D.3); contano solo gli eventi già iniziati. Colonne «Scelte» (Sprint, Qualifiche Sprint) e «Rimasti», voce «A parità di punti» nella legenda (#169).
 - Classifica generale e di lega: a parità di punti decidono, in ordine, più punti qualifica, meno sucate, più magate, più fantamilioni rimasti e l'ordine di iscrizione (regolamento E.2). Nuova colonna «Qualifica ∂» e voce «A parità di punti» nella legenda (#168).

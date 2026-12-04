@@ -213,6 +213,8 @@ def get_player_reserved_credit(*, player, exclude_race=None) -> int:
     queryset = PlayerRaceChoice.objects.filter(
         player=player,
         credit_applied=False,
+        # Choices of a cancelled Grand Prix are kept but reserve nothing (#161)
+        race__weekend__deleted_at__isnull=True,
     )
 
     if exclude_race is not None:

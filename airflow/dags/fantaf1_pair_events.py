@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 import subprocess
 
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
@@ -120,3 +120,25 @@ def fantaf1_pair_events():
 
 
 fantaf1_pair_events()
+
+
+@dag(
+    # Cancellations are announced weeks ahead: once a day is plenty (#161)
+    schedule="@daily",
+    start_date=datetime(2026, 1, 1),
+    catchup=False,
+    tags=["fantaf1"],
+)
+def fantaf1_cancelled_weekends():
+
+    # OpenF1 is locked during live sessions: retry a few hours later
+    @task(retries=3, retry_delay=timedelta(hours=3))
+    def sync_cancelled_weekends():
+        # Current season by the clock: manual runs have no logical date in Airflow 3
+        season = datetime.now(timezone.utc).year
+        run_manage("sync_cancelled_weekends", "--season", str(season)).check_returncode()
+
+    sync_cancelled_weekends()
+
+
+fantaf1_cancelled_weekends()

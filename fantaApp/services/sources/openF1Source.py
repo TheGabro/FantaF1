@@ -99,6 +99,26 @@ def _status(row: dict) -> str:
     return "Finished"
 
 
+def get_meetings(season: int) -> list[dict]:
+    """
+    Grand Prix meetings of the season, cancelled ones included (#161).
+    start/end span the whole meeting, from FP1 to the end of the race.
+    """
+    response = _get("meetings", {"year": season})
+    response.raise_for_status()
+    return [
+        {
+            "name": m["meeting_name"],
+            "start": datetime.fromisoformat(m["date_start"]),
+            "end": datetime.fromisoformat(m["date_end"]),
+            "is_cancelled": m["is_cancelled"],
+        }
+        for m in response.json()
+        # ponytail: tests are told apart by name only, OpenF1 has no meeting type
+        if "Testing" not in m["meeting_name"]
+    ]
+
+
 def get_starting_grid(
     season: int, session_name: str, session_start: datetime | None
 ) -> list[dict]:

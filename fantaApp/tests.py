@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from io import StringIO
 from types import SimpleNamespace
 from unittest import expectedFailure
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django import forms
 from django.conf import settings as django_settings
@@ -16,7 +16,7 @@ from django.contrib.messages.storage.base import Message
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
+from django.db import connection, transaction
 from django.template import Context, Template
 from django.template.loader import render_to_string
 from django.test import Client, TestCase, override_settings
@@ -1235,6 +1235,228 @@ class PlayerScoringTests(TestCase):
         )
 
 
+class CancelledGrandPrixCreditTests(TestCase):
+    """#161: every cancelled Grand Prix takes CANCELLED_GP_CREDIT, a recovered one gives it back."""
+
+    def setUp(self):
+        circuit = Circuit.objects.create(
+            name="Sakhir", country="Bahrain", location="Sakhir", api_id="circuit-sakhir"
+        )
+        self.weekends = [
+            Weekend.objects.create(
+                circuit=circuit, event_name=f"GP {n}", round_number=n, season=2026
+            )
+            for n in (1, 2, 3)
+        ]
+        self.championship = Championship.objects.create(name="Coppa", year=2026)
+        league = League.objects.create(championship=self.championship, name="Unica")
+        self.players = [
+            ChampionshipPlayer.objects.create(
+                user=get_user_model().objects.create_user(
+                    username=name, email=f"{name}@example.com", password="x"
+                ),
+                championship=self.championship,
+                league=league,
+                player_name=name,
+                available_credit=credit,
+            )
+            for name, credit in (("rich", 2000), ("poor", 30))
+        ]
+
+    def _cancel(self, *weekends, cancelled=True):
+        for weekend in weekends:
+            weekend.deleted_at = timezone.now() if cancelled else None
+            weekend.save(update_fields=["deleted_at"])
+
+    def _credits(self):
+        return [
+            ChampionshipPlayer.objects.get(pk=player.pk).available_credit
+            for player in self.players
+        ]
+
+    def test_no_cancelled_gp_changes_nothing(self):
+        self.assertEqual(su.apply_cancelled_gp_credits(season=2026), [])
+        self.assertEqual(self._credits(), [2000, 30])
+
+    def test_cancelled_gp_take_the_credit_down_to_zero(self):
+        self._cancel(self.weekends[0])
+        su.apply_cancelled_gp_credits(season=2026)
+        self.assertEqual(self._credits(), [1925, 0])
+
+        self._cancel(self.weekends[1])
+        su.apply_cancelled_gp_credits(season=2026)
+        self.assertEqual(self._credits(), [1850, 0])
+        self.championship.refresh_from_db()
+        self.assertEqual(self.championship.cancelled_gp_applied, 2)
+
+    def test_running_again_changes_nothing(self):
+        self._cancel(*self.weekends[:2])
+        su.apply_cancelled_gp_credits(season=2026)
+
+        self.assertEqual(su.apply_cancelled_gp_credits(season=2026), [])
+        self.assertEqual(self._credits(), [1850, 0])
+
+    def test_recovered_gp_gives_the_credit_back(self):
+        self._cancel(*self.weekends[:2])
+        su.apply_cancelled_gp_credits(season=2026)
+
+        self._cancel(self.weekends[0], cancelled=False)
+        su.apply_cancelled_gp_credits(season=2026)
+        self.assertEqual(self._credits(), [1925, 75])
+
+    def test_other_seasons_are_untouched(self):
+        self._cancel(self.weekends[0])
+        su.apply_cancelled_gp_credits(season=2027)
+        self.assertEqual(self._credits(), [2000, 30])
+
+    def test_choices_of_a_cancelled_gp_reserve_nothing(self):
+        team = Team.objects.create(
+            name="Fast Team", short_name="FST", api_id="team-fast", nationality="Italian"
+        )
+        driver = Driver.objects.create(
+            first_name="Driver", last_name="Test", short_name="DRV",
+            team=team, season=2026, api_id="driver-test",
+        )
+        for weekend in self.weekends[:2]:
+            PlayerRaceChoice.objects.create(
+                player=self.players[0],
+                race=Race.objects.create(weekend=weekend),
+                driver=driver,
+                spent_amount=40,
+            )
+        self._cancel(self.weekends[0])
+
+        self.assertEqual(costs.get_player_reserved_credit(player=self.players[0]), 40)
+
+    def test_standings_count_only_the_races_held(self):
+        for weekend in self.weekends:
+            Race.objects.create(weekend=weekend)
+        self._cancel(self.weekends[0])
+
+        _, total_races, remaining_races = dashboard._season_standings_rows(
+            self.championship, self.players
+        )
+        self.assertEqual((total_races, remaining_races), (2, 2))
+
+    def test_command_dry_run_rolls_back(self):
+        self._cancel(self.weekends[0])
+        out = StringIO()
+        with self.assertRaises(transaction.TransactionManagementError):
+            call_command("apply_cancelled_gp_credits", season=2026, dry_run=True, stdout=out)
+
+        self.assertIn("rich (Coppa (2026)): 2000 -> 1925", out.getvalue())
+        self.assertEqual(self._credits(), [2000, 30])
+
+
+class SyncCancelledWeekendsTests(TestCase):
+    """#161: OpenF1 is_cancelled marks the weekend whose race falls inside the meeting."""
+
+    COMMAND = "fantaApp.management.commands.sync_cancelled_weekends"
+    UTC = dt_timezone.utc
+
+    def setUp(self):
+        circuit = Circuit.objects.create(
+            name="Sakhir", country="Bahrain", location="Sakhir", api_id="circuit-sakhir"
+        )
+        self.april = Weekend.objects.create(
+            circuit=circuit, event_name="Bahrain Grand Prix", round_number=4, season=2026,
+            race_start=datetime(2026, 4, 12, 15, tzinfo=self.UTC),
+        )
+        self.october = Weekend.objects.create(
+            circuit=circuit, event_name="Bahrain Grand Prix", round_number=16, season=2026,
+            race_start=datetime(2026, 10, 4, 12, tzinfo=self.UTC),
+        )
+        championship = Championship.objects.create(name="Coppa", year=2026)
+        self.player = ChampionshipPlayer.objects.create(
+            user=get_user_model().objects.create_user(
+                username="rich", email="rich@example.com", password="x"
+            ),
+            championship=championship,
+            league=League.objects.create(championship=championship, name="Unica"),
+            player_name="rich",
+        )
+
+    def _meeting(self, day_from, day_to, is_cancelled, name="Bahrain Grand Prix"):
+        return {
+            "name": name,
+            "start": datetime(*day_from, tzinfo=self.UTC),
+            "end": datetime(*day_to, 18, tzinfo=self.UTC),
+            "is_cancelled": is_cancelled,
+        }
+
+    def _sync(self, meetings, **options):
+        out = StringIO()
+        with patch(f"{self.COMMAND}.get_meetings", return_value=meetings):
+            call_command("sync_cancelled_weekends", season=2026, stdout=out, **options)
+        return out.getvalue()
+
+    def _state(self):
+        self.april.refresh_from_db()
+        self.october.refresh_from_db()
+        self.player.refresh_from_db()
+        return (
+            self.april.deleted_at is not None,
+            self.october.deleted_at is not None,
+            self.player.available_credit,
+        )
+
+    def test_cancelled_meeting_marks_the_weekend_of_its_dates(self):
+        self._sync([
+            self._meeting((2026, 4, 10), (2026, 4, 12), True),
+            self._meeting((2026, 10, 2), (2026, 10, 4), False),
+        ])
+
+        self.assertEqual(self._state(), (True, False, 1925))
+
+    def test_flag_gone_recovers_the_weekend(self):
+        self._sync([self._meeting((2026, 4, 10), (2026, 4, 12), True)])
+        self._sync([self._meeting((2026, 4, 10), (2026, 4, 12), False)])
+
+        self.assertEqual(self._state(), (False, False, 2000))
+
+    def test_meeting_without_weekend_is_only_reported(self):
+        out = self._sync([self._meeting((2026, 5, 1), (2026, 5, 3), False, name="Miami Grand Prix")])
+
+        self.assertIn("Miami Grand Prix (01/05) has no weekend in the calendar", out)
+        self.assertEqual(self._state(), (False, False, 2000))
+
+    def test_dry_run_rolls_back_weekends_and_credits(self):
+        with self.assertRaises(transaction.TransactionManagementError):
+            self._sync([self._meeting((2026, 4, 10), (2026, 4, 12), True)], dry_run=True)
+
+        self.assertEqual(self._state(), (False, False, 2000))
+
+    def test_openf1_locked_fails_the_command(self):
+        from .services.sources.base import ResultsNotAvailable
+
+        with patch(f"{self.COMMAND}.get_meetings", side_effect=ResultsNotAvailable("locked")):
+            with self.assertRaises(CommandError):
+                call_command("sync_cancelled_weekends", season=2026, stdout=StringIO())
+
+    def test_get_meetings_skips_the_tests(self):
+        from .services.sources import openF1Source
+
+        rows = [
+            {"meeting_name": "Pre-Season Testing", "date_start": "2026-02-11T07:00:00+00:00",
+             "date_end": "2026-02-13T16:00:00+00:00", "is_cancelled": False},
+            {"meeting_name": "Bahrain Grand Prix", "date_start": "2026-04-10T11:30:00+00:00",
+             "date_end": "2026-04-12T17:00:00+00:00", "is_cancelled": True},
+        ]
+        response = Mock(status_code=200, json=Mock(return_value=rows))
+        with patch(f"{openF1Source.__name__}._get", return_value=response):
+            meetings = openF1Source.get_meetings(2026)
+
+        self.assertEqual(
+            meetings,
+            [{
+                "name": "Bahrain Grand Prix",
+                "start": datetime(2026, 4, 10, 11, 30, tzinfo=self.UTC),
+                "end": datetime(2026, 4, 12, 17, tzinfo=self.UTC),
+                "is_cancelled": True,
+            }],
+        )
+
+
 class MissedGrandPrixChoicePenaltyTests(TestCase):
     """Penalties for a missed Grand Prix choice (C.3, #154)."""
 
@@ -1576,6 +1798,30 @@ class CreateChampionshipTests(TestCase):
             ).exists()
         )
 
+    def test_new_player_credit_is_net_of_the_cancelled_gp(self):
+        # #161: 2 GP already cancelled -> 2000 - 2 x 75
+        championship = Championship.objects.create(
+            name="Coppa Ridotta", year=2026, cancelled_gp_applied=2
+        )
+        league = League.objects.create(championship=championship, name="Unica")
+        player = ChampionshipPlayer.objects.create(
+            user=self.user, championship=championship, league=league, player_name="Dave"
+        )
+        self.assertEqual(player.available_credit, 1850)
+
+        # A credit given on creation is kept
+        other = get_user_model().objects.create_user(
+            username="other", email="other@example.com", password="x"
+        )
+        player = ChampionshipPlayer.objects.create(
+            user=other,
+            championship=championship,
+            league=league,
+            player_name="Eve",
+            available_credit=100,
+        )
+        self.assertEqual(player.available_credit, 100)
+
     def test_player_name_defaults_to_username(self):
         self.client.post(reverse("create_championship"), self._payload(player_name=""))
 
@@ -1873,6 +2119,16 @@ class InviteAndJoinTests(TestCase):
         self.assertContains(response, "Serie A")
         self.assertContains(response, "Serie B")
         self.assertNotContains(response, "Lega Estranea")
+
+    def test_join_page_shows_the_credit_net_of_the_cancelled_gp(self):
+        # #161: 2 GP already cancelled -> 2000 - 2 x 75
+        self.championship.cancelled_gp_applied = 2
+        self.championship.save(update_fields=["cancelled_gp_applied"])
+        self.client.force_login(self.guest)
+
+        response = self.client.get(self.join_url)
+
+        self.assertContains(response, "Parti con 1850 fantamilioni")
 
     def test_join_creates_the_player_in_the_selected_league(self):
         self.client.force_login(self.guest)
@@ -2840,6 +3096,18 @@ class EventProcessingServiceTests(TestCase):
             call_command("next_pair_events", stdout=StringIO())
         self.assertEqual(ctx.exception.returncode, 99)
 
+    def test_cancelled_weekend_is_never_planned_nor_processed(self):
+        # #161: no results will ever come, the DAG must not wait for them
+        self._status(event=self.qualifying, hours_ago=2)
+        self._status(event=self.race)
+        self.weekend.deleted_at = self.now
+        self.weekend.save(update_fields=["deleted_at"])
+
+        self.assertEqual(list(ep.eligible_events(self.now)), [])
+        with self.assertRaises(CommandError) as ctx:
+            call_command("next_pair_events", stdout=StringIO())
+        self.assertEqual(ctx.exception.returncode, 99)
+
 
 class InsertSprintQualifyingResultTests(TestCase):
     COMMAND = "fantaApp.management.commands.insert_quali_result"
@@ -2951,18 +3219,20 @@ class GameRulesPageTests(WeekendPagesFixture, TestCase):
         self.assertContains(response, "Regolamento")
         self.assertContains(response, 'id="qualifiche-classico"')
         self.assertContains(response, 'href="#costi"')
-        credit = ChampionshipPlayer._meta.get_field("available_credit").default
-        self.assertContains(response, f"Ogni giocatore ha {credit} fantamilioni")
+        self.assertContains(
+            response, f"Ogni giocatore ha {rules.STARTING_CREDIT} fantamilioni"
+        )
 
     def test_numbers_come_from_the_rules(self):
         from .services import rules
 
-        with patch.object(rules, "PUPILLO_DISCOUNT_STEP", 7), patch.dict(
-            rules.MULTI_CHOICE_SLOT_SIZES, {"q1_pass": 9}
-        ):
+        with patch.object(rules, "PUPILLO_DISCOUNT_STEP", 7), patch.object(
+            rules, "CANCELLED_GP_CREDIT", 60
+        ), patch.dict(rules.MULTI_CHOICE_SLOT_SIZES, {"q1_pass": 9}):
             response = self.client.get(reverse("game_rules"))
 
         self.assertContains(response, "sconta 7 fantamilioni")
+        self.assertContains(response, "si tolgono 60")
         self.assertContains(response, "Si pronosticano 9 piloti che passano il Q1")
 
     def test_championship_info_links_to_the_rules(self):
@@ -3842,6 +4112,44 @@ class LeaveChampionshipTests(WeekendPagesFixture, TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Non sei iscritto a «Smoke Cup».")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class CancelledWeekendPagesTests(WeekendPagesFixture, TestCase):
+    """#161: a cancelled Grand Prix disappears from the championship pages."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        self.sprint_weekend.deleted_at = timezone.now()
+        self.sprint_weekend.save(update_fields=["deleted_at"])
+
+    def test_season_pages_do_not_list_it(self):
+        for name in ("championship_calendar", "championship_next_weekend"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name, args=[self.championship.id]))
+
+                self.assertContains(response, "GP Regular")
+                self.assertNotContains(response, "GP Sprint")
+
+    def test_my_choices_does_not_count_it_as_skipped(self):
+        past = timezone.now() - timedelta(days=30)
+        Weekend.objects.update(
+            sprint_qualifying_start=past, sprint_start=past, qualifying_start=past, race_start=past
+        )
+
+        response = self.client.get(
+            reverse("championship_my_choices", args=[self.championship.id])
+        )
+
+        self.assertEqual(response.context["skipped_weekends"], [self.regular_weekend])
+
+    def test_weekend_page_is_not_found(self):
+        response = self.client.get(
+            reverse("weekend_details", args=[self.championship.id, self.sprint_weekend.id])
+        )
+
+        self.assertEqual(response.status_code, 404)
 
 
 @override_settings(STORAGES=TEST_STORAGES)
@@ -7649,6 +7957,16 @@ class EnrollmentWindowTests(TestCase):
         self._first_weekend(timedelta(days=6), weekend_type="sprint")
 
         self.assertFalse(enrollment.enrollment_open(self.championship))
+
+    def test_cancelled_opener_moves_the_deadline_to_the_first_gp_held(self):
+        # #161: the opener in 3 days is cancelled, the next GP is in 10
+        self._first_weekend(timedelta(days=3), deleted_at=timezone.now())
+        Weekend.objects.create(
+            circuit=self.circuit, event_name="Chinese GP", round_number=2,
+            season=self.YEAR, qualifying_start=timezone.now() + timedelta(days=10),
+        )
+
+        self.assertTrue(enrollment.enrollment_open(self.championship))
 
     def test_finished_championship_is_closed(self):
         self.championship.active = False

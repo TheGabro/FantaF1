@@ -5,7 +5,6 @@ non possono divergere dal gioco vero. Lo usa la pagina pubblica del regolamento;
 prima stava nella scheda Info di ogni campionato (#230).
 """
 
-from ..models import ChampionshipPlayer
 from ..services import rules
 
 # Valori del regolamento che services/rules.py non ha ancora: restano qui, in un
@@ -67,9 +66,8 @@ def rulebook():
         "grid_costs": grid_costs,
         # Prima casella in cui il pilota non costa nulla, né nel GP né nella Sprint.
         "free_from_position": grid_costs[-1]["position"] + 1 if grid_costs else 1,
-        "starting_credit": ChampionshipPlayer._meta.get_field(
-            "available_credit"
-        ).default,
+        "starting_credit": rules.STARTING_CREDIT,
+        "cancelled_gp_credit": rules.CANCELLED_GP_CREDIT,
         "pupillo_step": rules.PUPILLO_DISCOUNT_STEP,
         "pupillo_max": rules.PUPILLO_MAX_DISCOUNT,
         "max_picks_per_team": rules.REGULAR_QUALIFYING_MAX_PICKS_PER_TEAM,

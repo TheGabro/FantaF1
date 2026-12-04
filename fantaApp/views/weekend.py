@@ -37,6 +37,8 @@ def weekend_detail(request, championship_id, weekend_id):
             "races", "qualifyings"
         ),
         pk=weekend_id,
+        # A cancelled Grand Prix has no page (#161)
+        deleted_at__isnull=True,
     )
     player = request.user.championshipplayer_set.filter(
         championship=championship
