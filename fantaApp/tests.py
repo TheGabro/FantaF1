@@ -274,6 +274,141 @@ class SprintRaceChoiceTests(TestCase):
         self.assertEqual(self.player.available_credit, expected_credit)
 
 
+class LastOutbrakeTests(TestCase):
+    """#341: once per season a choice may take the balance below zero, down to MIN_CREDIT."""
+
+    setUp = SprintRaceChoiceTests.setUp
+    _create_driver = SprintRaceChoiceTests._create_driver
+
+    def _cost(self, driver, race=None):
+        race = race or self.sprint_race
+        return pc.get_sprint_race_spent_amount(
+            player=self.player,
+            race=race,
+            driver_ids=[driver.id],
+            options_by_driver_id={
+                option["driver"].id: option
+                for option in costs.get_sprint_race_driver_options(race=race)
+            },
+        )
+
+    def _set_credit(self, credit, last_outbrake_race=None):
+        self.player.available_credit = credit
+        self.player.last_outbrake_race = last_outbrake_race
+        self.player.save(update_fields=["available_credit", "last_outbrake_race"])
+
+    def _choose(self, driver, race=None):
+        pc.choose_sprint_race_drivers(
+            player=self.player, race=race or self.sprint_race, drivers=[driver]
+        )
+        self.player.refresh_from_db()
+
+    def _next_race(self):
+        """The sprint race of the following weekend, same grid."""
+        weekend = Weekend.objects.create(
+            circuit=self.circuit,
+            event_name="Next GP",
+            round_number=8,
+            season=2026,
+            weekend_type="sprint",
+            sprint_start=timezone.now() + timedelta(days=8),
+        )
+        race = Race.objects.create(weekend=weekend, type="sprint")
+        for driver, position in ((self.driver_1, 1), (self.driver_3, 20)):
+            RaceStartingGrid.objects.create(race=race, driver=driver, position=position)
+        return race
+
+    def test_choice_down_to_min_credit_is_the_last_outbrake(self):
+        self._set_credit(self._cost(self.driver_1) + rules.MIN_CREDIT)
+
+        self._choose(self.driver_1)
+
+        self.assertEqual(self.player.last_outbrake_race, self.sprint_race)
+        self.assertEqual(costs.get_player_balance(player=self.player), rules.MIN_CREDIT)
+
+    def test_choice_below_min_credit_is_refused(self):
+        self._set_credit(self._cost(self.driver_1) + rules.MIN_CREDIT - 1)
+
+        with self.assertRaisesMessage(ValidationError, "Crediti insufficienti"):
+            self._choose(self.driver_1)
+        self.player.refresh_from_db()
+        self.assertIsNone(self.player.last_outbrake_race_id)
+
+    def test_any_negative_balance_uses_the_last_outbrake(self):
+        # -5: the margin down to MIN_CREDIT is lost, no choice on the next race
+        self._set_credit(self._cost(self.driver_1) - 5)
+        self._choose(self.driver_1)
+        self.assertEqual(self.player.last_outbrake_race, self.sprint_race)
+
+        next_race = self._next_race()
+        self.assertFalse(costs.can_player_choose(player=self.player, race=next_race))
+        with self.assertRaisesMessage(ValidationError, "ultima staccata"):
+            self._choose(self.driver_3, race=next_race)
+
+    def test_choice_down_to_zero_is_not_the_last_outbrake(self):
+        self._set_credit(self._cost(self.driver_1))
+
+        self._choose(self.driver_1)
+
+        self.assertIsNone(self.player.last_outbrake_race_id)
+
+    def test_changing_the_choice_back_above_zero_gives_the_last_outbrake_back(self):
+        self._set_credit(self._cost(self.driver_1) - 5)
+        self._choose(self.driver_1)
+
+        self._choose(self.driver_3)
+
+        self.assertIsNone(self.player.last_outbrake_race_id)
+
+    def test_last_outbrake_choice_can_still_be_changed(self):
+        self._set_credit(self._cost(self.driver_1) - 5, last_outbrake_race=self.sprint_race)
+
+        self._choose(self.driver_1)
+
+        self.assertEqual(self.player.last_outbrake_race, self.sprint_race)
+
+    def test_free_choice_at_zero_before_the_last_outbrake(self):
+        self._set_credit(0)
+
+        self._choose(self.driver_3)
+
+        self.assertIsNone(self.player.last_outbrake_race_id)
+        self.assertEqual(
+            costs.get_player_spendable_credit(player=self.player, exclude_race=self.sprint_race),
+            -rules.MIN_CREDIT,
+        )
+
+    def test_negative_for_penalties_can_still_use_the_last_outbrake(self):
+        self._set_credit(-10)
+        self.assertEqual(
+            costs.get_player_spendable_credit(player=self.player, exclude_race=self.sprint_race),
+            -rules.MIN_CREDIT - 10,
+        )
+        self._choose(self.driver_3)
+        self.assertEqual(self.player.last_outbrake_race, self.sprint_race)
+
+        self._set_credit(rules.MIN_CREDIT - 1)
+        self.assertFalse(costs.can_player_choose(player=self.player, race=self.sprint_race))
+
+    def test_after_the_last_outbrake_choices_only_down_to_zero(self):
+        # -30, Grand Prix recovered +85: plays again down to zero, then stops
+        used_on = self._next_race()
+        self._set_credit(self._cost(self.driver_1) - 1, last_outbrake_race=used_on)
+        with self.assertRaisesMessage(ValidationError, "Crediti insufficienti"):
+            self._choose(self.driver_1)
+
+        self._set_credit(self._cost(self.driver_1), last_outbrake_race=used_on)
+        self._choose(self.driver_1)
+        self.assertEqual(self.player.last_outbrake_race, used_on)
+        self.assertEqual(costs.get_player_balance(player=self.player), 0)
+
+    def test_after_the_last_outbrake_no_free_choice_at_zero(self):
+        self._set_credit(0, last_outbrake_race=self._next_race())
+
+        with self.assertRaisesMessage(ValidationError, "ultima staccata"):
+            self._choose(self.driver_3)
+
+
 class GrandPrixChoiceTests(TestCase):
     def setUp(self):
         self.client = Client()

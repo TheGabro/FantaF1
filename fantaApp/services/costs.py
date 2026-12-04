@@ -224,12 +224,38 @@ def get_player_reserved_credit(*, player, exclude_race=None) -> int:
     return reserved_credit or 0
 
 
+def get_player_balance(*, player, exclude_race=None) -> int:
+    """Credits left once the reserved choices are paid: may be negative (#341)."""
+    return player.available_credit - get_player_reserved_credit(
+        player=player, exclude_race=exclude_race
+    )
+
+
+def has_used_last_outbrake(*, player, race=None) -> bool:
+    """
+    True when the last outbrake (#341) was spent on a race other than `race`:
+    the choice of `race` itself can still be changed.
+    """
+    used_on = player.last_outbrake_race_id
+    return used_on is not None and used_on != getattr(race, "id", None)
+
+
+def can_player_choose(*, player, race) -> bool:
+    """
+    Whether the player may save any choice for `race`, even a free one (#341).
+    Before the last outbrake a choice may reach MIN_CREDIT; after it only a
+    balance above zero allows choosing.
+    """
+    balance = get_player_balance(player=player, exclude_race=race)
+    if has_used_last_outbrake(player=player, race=race):
+        return balance > 0
+    return balance >= rules.MIN_CREDIT
+
+
 def get_player_spendable_credit(*, player, exclude_race=None) -> int:
     """
-    Restituisce i crediti effettivamente spendibili dal player.
+    Credits the player may spend now on `exclude_race`: down to MIN_CREDIT
+    before the last outbrake, down to zero after it (#341). Never negative.
     """
-    return max(
-        player.available_credit
-        - get_player_reserved_credit(player=player, exclude_race=exclude_race),
-        0,
-    )
+    floor = 0 if has_used_last_outbrake(player=player, race=exclude_race) else rules.MIN_CREDIT
+    return max(get_player_balance(player=player, exclude_race=exclude_race) - floor, 0)
