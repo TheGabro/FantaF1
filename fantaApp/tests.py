@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 from io import StringIO
 from types import SimpleNamespace
 from unittest import expectedFailure
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django import forms
 from django.conf import settings as django_settings
@@ -1346,6 +1346,115 @@ class CancelledGrandPrixCreditTests(TestCase):
 
         self.assertIn("rich (Coppa (2026)): 2000 -> 1925", out.getvalue())
         self.assertEqual(self._credits(), [2000, 30])
+
+
+class SyncCancelledWeekendsTests(TestCase):
+    """#161: OpenF1 is_cancelled marks the weekend whose race falls inside the meeting."""
+
+    COMMAND = "fantaApp.management.commands.sync_cancelled_weekends"
+    UTC = dt_timezone.utc
+
+    def setUp(self):
+        circuit = Circuit.objects.create(
+            name="Sakhir", country="Bahrain", location="Sakhir", api_id="circuit-sakhir"
+        )
+        self.april = Weekend.objects.create(
+            circuit=circuit, event_name="Bahrain Grand Prix", round_number=4, season=2026,
+            race_start=datetime(2026, 4, 12, 15, tzinfo=self.UTC),
+        )
+        self.october = Weekend.objects.create(
+            circuit=circuit, event_name="Bahrain Grand Prix", round_number=16, season=2026,
+            race_start=datetime(2026, 10, 4, 12, tzinfo=self.UTC),
+        )
+        championship = Championship.objects.create(name="Coppa", year=2026)
+        self.player = ChampionshipPlayer.objects.create(
+            user=get_user_model().objects.create_user(
+                username="rich", email="rich@example.com", password="x"
+            ),
+            championship=championship,
+            league=League.objects.create(championship=championship, name="Unica"),
+            player_name="rich",
+        )
+
+    def _meeting(self, day_from, day_to, is_cancelled, name="Bahrain Grand Prix"):
+        return {
+            "name": name,
+            "start": datetime(*day_from, tzinfo=self.UTC),
+            "end": datetime(*day_to, 18, tzinfo=self.UTC),
+            "is_cancelled": is_cancelled,
+        }
+
+    def _sync(self, meetings, **options):
+        out = StringIO()
+        with patch(f"{self.COMMAND}.get_meetings", return_value=meetings):
+            call_command("sync_cancelled_weekends", season=2026, stdout=out, **options)
+        return out.getvalue()
+
+    def _state(self):
+        self.april.refresh_from_db()
+        self.october.refresh_from_db()
+        self.player.refresh_from_db()
+        return (
+            self.april.deleted_at is not None,
+            self.october.deleted_at is not None,
+            self.player.available_credit,
+        )
+
+    def test_cancelled_meeting_marks_the_weekend_of_its_dates(self):
+        self._sync([
+            self._meeting((2026, 4, 10), (2026, 4, 12), True),
+            self._meeting((2026, 10, 2), (2026, 10, 4), False),
+        ])
+
+        self.assertEqual(self._state(), (True, False, 1925))
+
+    def test_flag_gone_recovers_the_weekend(self):
+        self._sync([self._meeting((2026, 4, 10), (2026, 4, 12), True)])
+        self._sync([self._meeting((2026, 4, 10), (2026, 4, 12), False)])
+
+        self.assertEqual(self._state(), (False, False, 2000))
+
+    def test_meeting_without_weekend_is_only_reported(self):
+        out = self._sync([self._meeting((2026, 5, 1), (2026, 5, 3), False, name="Miami Grand Prix")])
+
+        self.assertIn("Miami Grand Prix (01/05) has no weekend in the calendar", out)
+        self.assertEqual(self._state(), (False, False, 2000))
+
+    def test_dry_run_rolls_back_weekends_and_credits(self):
+        with self.assertRaises(transaction.TransactionManagementError):
+            self._sync([self._meeting((2026, 4, 10), (2026, 4, 12), True)], dry_run=True)
+
+        self.assertEqual(self._state(), (False, False, 2000))
+
+    def test_openf1_locked_fails_the_command(self):
+        from .services.sources.base import ResultsNotAvailable
+
+        with patch(f"{self.COMMAND}.get_meetings", side_effect=ResultsNotAvailable("locked")):
+            with self.assertRaises(CommandError):
+                call_command("sync_cancelled_weekends", season=2026, stdout=StringIO())
+
+    def test_get_meetings_skips_the_tests(self):
+        from .services.sources import openF1Source
+
+        rows = [
+            {"meeting_name": "Pre-Season Testing", "date_start": "2026-02-11T07:00:00+00:00",
+             "date_end": "2026-02-13T16:00:00+00:00", "is_cancelled": False},
+            {"meeting_name": "Bahrain Grand Prix", "date_start": "2026-04-10T11:30:00+00:00",
+             "date_end": "2026-04-12T17:00:00+00:00", "is_cancelled": True},
+        ]
+        response = Mock(status_code=200, json=Mock(return_value=rows))
+        with patch(f"{openF1Source.__name__}._get", return_value=response):
+            meetings = openF1Source.get_meetings(2026)
+
+        self.assertEqual(
+            meetings,
+            [{
+                "name": "Bahrain Grand Prix",
+                "start": datetime(2026, 4, 10, 11, 30, tzinfo=self.UTC),
+                "end": datetime(2026, 4, 12, 17, tzinfo=self.UTC),
+                "is_cancelled": True,
+            }],
+        )
 
 
 class MissedGrandPrixChoicePenaltyTests(TestCase):
