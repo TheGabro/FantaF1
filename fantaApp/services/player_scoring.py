@@ -237,7 +237,8 @@ def apply_missed_choice_penalties(*, race) -> list[ChampionshipPlayer]:
 
     - Credits: the lowest spend among the players of the same championship who
       chose, plus the player's qualifying malus (discounts are lost). Nobody
-      chose in the championship: only the malus. Credits never go below zero.
+      chose in the championship: only the malus. Charged in full, even below
+      zero (#341): a penalty never triggers the last outbrake.
     - Points: from the (GRACE + 1)-th missed choice of the season,
       -STEP x (n - GRACE). The counter goes up even when nobody chose.
       A player with no credits left loses no points.
@@ -299,7 +300,7 @@ def apply_missed_choice_penalties(*, race) -> list[ChampionshipPlayer]:
             player=player,
             race=race,
             defaults={
-                "credit_spent": min(penalty, max(player.available_credit, 0)),
+                "credit_spent": penalty,
                 "fia_points": 0,
                 "total_points": points,
                 "missed_choice": True,

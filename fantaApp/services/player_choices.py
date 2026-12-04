@@ -339,7 +339,8 @@ def apply_missed_qualifying_penalties(*, qualifying) -> list[PlayerQualifyingPen
     Penalize the players with no choice for a regular qualifying in a non-sprint
     weekend (D.1.a.2, #153). The malus of the last grid position is charged here,
     once, as its own debit: it is not part of the Grand Prix choice, so the
-    pupillo and the discounts never offset it. Credits never go below zero.
+    pupillo and the discounts never offset it. Charged in full, even below zero
+    (#341): a penalty never triggers the last outbrake.
 
     From the (GRACE + 1)-th missed choice of the season the best classified
     driver still available to the player is burned: marked as used, no bonus.
@@ -393,7 +394,7 @@ def apply_missed_qualifying_penalties(*, qualifying) -> list[PlayerQualifyingPen
             qualifying=qualifying,
             defaults={
                 "burned_driver_id": burned_driver_id,
-                "credit_charged": min(malus, max(player.available_credit, 0)),
+                "credit_charged": malus,
             },
         )
         if created:

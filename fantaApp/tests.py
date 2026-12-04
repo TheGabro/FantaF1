@@ -1748,7 +1748,8 @@ class MissedGrandPrixChoicePenaltyTests(TestCase):
             [0, 0, 0, 0],
         )
 
-    def test_credits_go_to_zero_not_below(self):
+    def test_credits_go_below_zero_without_last_outbrake(self):
+        # #341: the penalty is charged in full and never triggers the last outbrake
         self._choose(self.chooser_low, self.races[0], 30)
         self.missing.available_credit = 10
         self.missing.save()
@@ -1756,8 +1757,9 @@ class MissedGrandPrixChoicePenaltyTests(TestCase):
         player_scoring.compute_player_score_per_race(race=self.races[0])
 
         self.missing.refresh_from_db()
-        self.assertEqual(self.missing.available_credit, 0)
-        self.assertEqual(self._result(self.missing, self.races[0]).credit_spent, 10)
+        self.assertEqual(self.missing.available_credit, -20)
+        self.assertEqual(self._result(self.missing, self.races[0]).credit_spent, 30)
+        self.assertIsNone(self.missing.last_outbrake_race_id)
 
     def test_running_again_charges_credits_once(self):
         self._choose(self.chooser_low, self.races[0], 30)
@@ -7797,15 +7799,17 @@ class MissedRegularQualifyingChoicePenaltyTests(TestCase):
         self.missing.refresh_from_db()
         self.assertEqual(self.missing.available_credit, 2000 - 30)
 
-    def test_penalty_never_takes_credits_below_zero(self):
+    def test_penalty_is_charged_in_full_below_zero(self):
+        # #341: no floor for penalties, and no last outbrake
         self.missing.available_credit = 10
         self.missing.save(update_fields=["available_credit"])
 
         self._apply(self.qualifyings[0])
 
         self.missing.refresh_from_db()
-        self.assertEqual(self.missing.available_credit, 0)
-        self.assertEqual(self._penalty(self.qualifyings[0]).credit_charged, 10)
+        self.assertEqual(self.missing.available_credit, -20)
+        self.assertEqual(self._penalty(self.qualifyings[0]).credit_charged, 30)
+        self.assertIsNone(self.missing.last_outbrake_race_id)
 
     def test_sprint_weekend_qualifying_has_no_penalty(self):
         qualifying = self._create_qualifying(6, weekend_type="sprint")
