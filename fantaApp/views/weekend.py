@@ -405,15 +405,9 @@ def sprint_race_choice(request, championship_id, weekend_id, event_id):
         "event": race,
         # Le Qualifiche Sprint sono già corse: dalla scelta si vedono i loro
         # risultati (#199).
-        "sprint_qualifying_results": sprint_qualifying
-        and {
-            "url": reverse(
-                "sprint_race_qualifying_results",
-                args=[champ.pk, weekend.pk, sprint_qualifying.pk],
-            )
-            + _origin_query(request),
-            "available": sprint_qualifying.qualifying_entries.exists(),
-        },
+        "sprint_qualifying_results": _results_button(
+            request, champ, weekend, sprint_qualifying
+        ),
         "driver_options": driver_options,
         "sprint_qualifying_bonus": sprint_qualifying_bonus,
         "existing_choices": existing_choices,
@@ -589,14 +583,7 @@ def regular_race_choice(request, championship_id, weekend_id, event_id):
         "weekend": weekend,
         "breadcrumb": _breadcrumb(request, champ, weekend, "Gran Premio"),
         "event": race,
-        "qualifying_results": qualifying
-        and {
-            "url": reverse(
-                "race_qualifying_results", args=[champ.pk, weekend.pk, qualifying.pk]
-            )
-            + _origin_query(request),
-            "available": qualifying.qualifying_entries.exists(),
-        },
+        "qualifying_results": _results_button(request, champ, weekend, qualifying),
         "driver_options": driver_options,
         "regular_race_bonus": regular_race_bonus,
         "existing_choices": existing_choices,
@@ -739,15 +726,9 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
         "drivers": drivers_avail,  # per i select ancora vuoti
         # Qualifiche Sprint e Sprint sono già corse: dalla scelta si vedono i
         # loro risultati (#200).
-        "sprint_qualifying_results": sprint_qualifying
-        and {
-            "url": reverse(
-                "sprint_race_qualifying_results",
-                args=[champ.pk, weekend.pk, sprint_qualifying.pk],
-            )
-            + _origin_query(request),
-            "available": sprint_qualifying.qualifying_entries.exists(),
-        },
+        "sprint_qualifying_results": _results_button(
+            request, champ, weekend, sprint_qualifying
+        ),
         "sprint_results": _results_button(
             request, champ, weekend, weekend.races.filter(type="sprint").first()
         ),
@@ -757,19 +738,25 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
     )
 
 
-def _results_button(request, championship, weekend, race):
-    """Pulsante verso i risultati di una gara già corsa del weekend (#200):
-    {url, available}, None se la gara non c'è. Senza risultati il template lo
-    mostra ombreggiato."""
-    if race is None:
+def _results_button(request, championship, weekend, session):
+    """Pulsante verso i risultati di una sessione già corsa del weekend, gara o
+    qualifica (#198, #199, #200, #353): {url, available}, None se la sessione
+    non c'è. Senza classifica il template lo mostra ombreggiato."""
+    if session is None:
         return None
-    url_name = (
-        "sprint_race_results" if race.type == "sprint" else "regular_race_results"
-    )
+    sprint = session.type == "sprint"
+    if isinstance(session, Qualifying):
+        url_name = (
+            "sprint_race_qualifying_results" if sprint else "race_qualifying_results"
+        )
+        available = session.qualifying_entries.exists()
+    else:
+        url_name = "sprint_race_results" if sprint else "regular_race_results"
+        available = session.entries.exists()
     return {
-        "url": reverse(url_name, args=[championship.pk, weekend.pk, race.pk])
+        "url": reverse(url_name, args=[championship.pk, weekend.pk, session.pk])
         + _origin_query(request),
-        "available": race.entries.exists(),
+        "available": available,
     }
 
 
