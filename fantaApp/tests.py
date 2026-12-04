@@ -16,7 +16,7 @@ from django.contrib.messages.storage.base import Message
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
+from django.db import connection, transaction
 from django.template import Context, Template
 from django.template.loader import render_to_string
 from django.test import Client, TestCase, override_settings
@@ -1233,6 +1233,90 @@ class PlayerScoringTests(TestCase):
         self.assertEqual(
             PlayerRaceResult.objects.filter(player=self.player_a).count(), 2
         )
+
+
+class CancelledGrandPrixCreditTests(TestCase):
+    """#161: every cancelled Grand Prix takes CANCELLED_GP_CREDIT, a recovered one gives it back."""
+
+    def setUp(self):
+        circuit = Circuit.objects.create(
+            name="Sakhir", country="Bahrain", location="Sakhir", api_id="circuit-sakhir"
+        )
+        self.weekends = [
+            Weekend.objects.create(
+                circuit=circuit, event_name=f"GP {n}", round_number=n, season=2026
+            )
+            for n in (1, 2, 3)
+        ]
+        self.championship = Championship.objects.create(name="Coppa", year=2026)
+        league = League.objects.create(championship=self.championship, name="Unica")
+        self.players = [
+            ChampionshipPlayer.objects.create(
+                user=get_user_model().objects.create_user(
+                    username=name, email=f"{name}@example.com", password="x"
+                ),
+                championship=self.championship,
+                league=league,
+                player_name=name,
+                available_credit=credit,
+            )
+            for name, credit in (("rich", 2000), ("poor", 30))
+        ]
+
+    def _cancel(self, *weekends, cancelled=True):
+        for weekend in weekends:
+            weekend.deleted_at = timezone.now() if cancelled else None
+            weekend.save(update_fields=["deleted_at"])
+
+    def _credits(self):
+        return [
+            ChampionshipPlayer.objects.get(pk=player.pk).available_credit
+            for player in self.players
+        ]
+
+    def test_no_cancelled_gp_changes_nothing(self):
+        self.assertEqual(su.apply_cancelled_gp_credits(season=2026), [])
+        self.assertEqual(self._credits(), [2000, 30])
+
+    def test_cancelled_gp_take_the_credit_down_to_zero(self):
+        self._cancel(self.weekends[0])
+        su.apply_cancelled_gp_credits(season=2026)
+        self.assertEqual(self._credits(), [1925, 0])
+
+        self._cancel(self.weekends[1])
+        su.apply_cancelled_gp_credits(season=2026)
+        self.assertEqual(self._credits(), [1850, 0])
+        self.championship.refresh_from_db()
+        self.assertEqual(self.championship.cancelled_gp_applied, 2)
+
+    def test_running_again_changes_nothing(self):
+        self._cancel(*self.weekends[:2])
+        su.apply_cancelled_gp_credits(season=2026)
+
+        self.assertEqual(su.apply_cancelled_gp_credits(season=2026), [])
+        self.assertEqual(self._credits(), [1850, 0])
+
+    def test_recovered_gp_gives_the_credit_back(self):
+        self._cancel(*self.weekends[:2])
+        su.apply_cancelled_gp_credits(season=2026)
+
+        self._cancel(self.weekends[0], cancelled=False)
+        su.apply_cancelled_gp_credits(season=2026)
+        self.assertEqual(self._credits(), [1925, 75])
+
+    def test_other_seasons_are_untouched(self):
+        self._cancel(self.weekends[0])
+        su.apply_cancelled_gp_credits(season=2027)
+        self.assertEqual(self._credits(), [2000, 30])
+
+    def test_command_dry_run_rolls_back(self):
+        self._cancel(self.weekends[0])
+        out = StringIO()
+        with self.assertRaises(transaction.TransactionManagementError):
+            call_command("apply_cancelled_gp_credits", season=2026, dry_run=True, stdout=out)
+
+        self.assertIn("rich (Coppa (2026)): 2000 -> 1925", out.getvalue())
+        self.assertEqual(self._credits(), [2000, 30])
 
 
 class MissedGrandPrixChoicePenaltyTests(TestCase):
