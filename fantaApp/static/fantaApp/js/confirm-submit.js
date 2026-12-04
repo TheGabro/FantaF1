@@ -3,6 +3,8 @@
    #confirm-dialog (vedi _confirm_dialog.html) e il form parte solo dopo
    conferma. Il testo arriva da data-confirm-text sul bottone che ha fatto
    partire il submit, altrimenti dal valore di data-confirm-submit del form.
+   Con data-confirm-skip="true" il form salva senza chiedere: un altro script
+   può accendere la conferma solo quando serve (race-choice.js, #341).
    Senza JS (o senza <dialog>) i form salvano direttamente: nessuna regressione. */
 (function () {
   'use strict';
@@ -27,6 +29,7 @@
         form.dataset.confirmed = '';
         return;
       }
+      if (form.dataset.confirmSkip === 'true') return;
       event.preventDefault();
 
       var submitter = event.submitter || form.querySelector('[type="submit"]');

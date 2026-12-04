@@ -5,6 +5,10 @@
    - data-has-pupillo: "true" se la gara prevede il pupillo (solo GP)
    - data-qualifying-bonus-credit-discount: sconto crediti da pronostico qualifica
    - data-spendable-credit: crediti spendibili (per evidenziare lo sforamento)
+   - data-balance: saldo reale, prenotazioni sulle altre gare comprese (#341)
+   - data-last-outbrake-available: "true" se l'ultima staccata è ancora da usare
+   Se la scelta porta il saldo sotto zero (ultima staccata, #341) il salvataggio
+   chiede conferma con il dialog di confirm-submit.js.
    Ogni casella della griglia ([data-driver-row]) espone i dati in data-driver-*
    (vedi _start_grid.html): il bottone è la casella intera. Nel GP, raggiunti i
    2 piloti, le altre caselle si spengono e sulle due scelte compare la stellina
@@ -20,6 +24,9 @@
   var hasPupillo = layout.dataset.hasPupillo === 'true';
   var bonusDiscount = Number(layout.dataset.qualifyingBonusCreditDiscount || 0);
   var spendableCredit = Number(layout.dataset.spendableCredit || 0);
+  var balance = Number(layout.dataset.balance || 0);
+  var lastOutbrakeAvailable = layout.dataset.lastOutbrakeAvailable === 'true';
+  var form = layout.closest('form');
 
   var rows = Array.prototype.slice.call(document.querySelectorAll('[data-driver-row]'));
   var inputsBox = document.getElementById('selected-drivers-inputs');
@@ -117,6 +124,7 @@
     }
 
     totalEl.textContent = String(total);
+    refreshLastOutbrakeConfirm(total);
     totalEl.classList.toggle('text-accent', spendableCredit > 0 && total > spendableCredit);
 
     if (pupilloDiscountEl) {
@@ -129,6 +137,19 @@
         (!hasPupillo || (!!pupilloId() && isSelected(pupilloId())));
       saveButton.disabled = !canSave;
     }
+  }
+
+  /* Ultima staccata (#341): conferma solo se la scelta porta sotto zero */
+  function refreshLastOutbrakeConfirm(total) {
+    if (!form || !saveButton) return;
+    var after = balance - total;
+    var outbrake = lastOutbrakeAvailable && after < 0;
+    form.dataset.confirmSkip = outbrake ? 'false' : 'true';
+    saveButton.dataset.confirmText = outbrake
+      ? 'Con questa scelta i tuoi fantamilioni scendono a −' + (-after) +
+        ": usi la tua ultima staccata, una sola per stagione. Dalle gare successive " +
+        'non potrai più fare scelte. Fino alla partenza puoi ancora cambiarla.'
+      : '';
   }
 
   /* Caselle della griglia: selezione fissa, limite e stellina del pupillo.

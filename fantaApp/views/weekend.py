@@ -384,6 +384,9 @@ def sprint_race_choice(request, championship_id, weekend_id, event_id):
         player=player, exclude_race=race
     )
     current_choice_total = sum(choice.spent_amount for choice in existing_choices)
+    # #341: a choice below this balance uses the last outbrake, the page asks first
+    balance = costs.get_player_balance(player=player, exclude_race=race)
+    last_outbrake_available = not costs.has_used_last_outbrake(player=player, race=race)
 
     # Colori ed etichette con la scuderia di questo weekend (#82).
     use_weekend_teams(
@@ -408,6 +411,8 @@ def sprint_race_choice(request, championship_id, weekend_id, event_id):
         "existing_choices": existing_choices,
         "reserved_credit": reserved_credit,
         "spendable_credit": spendable_credit,
+        "balance": balance,
+        "last_outbrake_available": last_outbrake_available,
         "current_choice_total": current_choice_total,
     }
     return render(request, "fantaApp/sprint_race_choice.html", context)
@@ -550,6 +555,9 @@ def regular_race_choice(request, championship_id, weekend_id, event_id):
         player=player, exclude_race=race
     )
     current_choice_total = sum(choice.spent_amount for choice in existing_choices)
+    # #341: a choice below this balance uses the last outbrake, the page asks first
+    balance = costs.get_player_balance(player=player, exclude_race=race)
+    last_outbrake_available = not costs.has_used_last_outbrake(player=player, race=race)
 
     # Colori ed etichette con la scuderia di questo weekend (#82).
     use_weekend_teams(
@@ -592,6 +600,8 @@ def regular_race_choice(request, championship_id, weekend_id, event_id):
         "current_pupillo_id": current_pupillo.driver_id if current_pupillo else None,
         "reserved_credit": reserved_credit,
         "spendable_credit": spendable_credit,
+        "balance": balance,
+        "last_outbrake_available": last_outbrake_available,
         "current_choice_total": current_choice_total,
     }
     return render(request, "fantaApp/regular_race_choice.html", context)

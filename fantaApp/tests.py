@@ -4779,6 +4779,28 @@ class SprintChoiceAccessTests(WeekendPagesFixture, TestCase):
 
         self.assertRedirects(response, self.weekend_url, fetch_redirect_response=False)
 
+    def test_page_asks_to_confirm_the_last_outbrake(self):
+        """#341: race-choice.js gets the real balance and turns the dialog on."""
+        player = ChampionshipPlayer.objects.get(user=self.user, championship=self.championship)
+        player.available_credit = 12
+        player.save(update_fields=["available_credit"])
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'data-balance="12"')
+        self.assertContains(response, 'data-last-outbrake-available="true"')
+        self.assertContains(response, 'data-confirm-skip="true"')
+        self.assertContains(response, 'id="confirm-dialog"')
+
+    def test_no_confirmation_once_the_last_outbrake_is_used(self):
+        player = ChampionshipPlayer.objects.get(user=self.user, championship=self.championship)
+        player.last_outbrake_race = self.regular_race
+        player.save(update_fields=["last_outbrake_race"])
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'data-last-outbrake-available="false"')
+
 
 @override_settings(STORAGES=TEST_STORAGES)
 class GrandPrixStartingGridTests(WeekendPagesFixture, TestCase):

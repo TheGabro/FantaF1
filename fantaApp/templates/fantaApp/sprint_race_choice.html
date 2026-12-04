@@ -3,7 +3,10 @@
 
 {% block title %}{{ weekend.event_name }} · Sprint — Fanta F1{% endblock %}
 
-{% block extra_head %}<script defer src="{% static 'fantaApp/js/race-choice.js' %}"></script>{% endblock %}
+{% block extra_head %}
+<script defer src="{% static 'fantaApp/js/race-choice.js' %}"></script>
+<script defer src="{% static 'fantaApp/js/confirm-submit.js' %}"></script>
+{% endblock %}
 
 {% block championship_content %}
 {% include "fantaApp/_breadcrumb.html" %}
@@ -21,13 +24,16 @@
   e i fantamilioni vengono scalati solo quando la Sprint parte.
 </p>
 
-<form method="post">{% csrf_token %}
+{# #341: race-choice.js turns the confirmation on when the choice uses the last outbrake #}
+<form method="post" data-confirm-submit data-confirm-skip="true">{% csrf_token %}
 
 <div id="race-choice-layout"
      data-max-drivers="1"
      data-has-pupillo="false"
      data-qualifying-bonus-credit-discount="{{ sprint_qualifying_bonus.credit_discount|default:0 }}"
      data-spendable-credit="{{ spendable_credit|default:0 }}"
+     data-balance="{{ balance|default:0 }}"
+     data-last-outbrake-available="{{ last_outbrake_available|yesno:'true,false' }}"
      class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
 
   {% include "fantaApp/_start_grid.html" %}
@@ -59,9 +65,10 @@
       </p>
     {% endif %}
 
-    <button id="save-selection-button" type="submit" class="btn-primary mt-4 w-full" disabled>Salva scelta</button>
+    <button id="save-selection-button" type="submit" class="btn-primary mt-4 w-full" data-confirm-ok="Usa l'ultima staccata" disabled>Salva scelta</button>
   </aside>
 </div>
 
 </form>
+{% include "fantaApp/_confirm_dialog.html" %}
 {% endblock %}
