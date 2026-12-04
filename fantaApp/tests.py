@@ -1414,6 +1414,17 @@ class SyncCancelledWeekendsTests(TestCase):
 
         self.assertEqual(self._state(), (False, False, 2000))
 
+    def test_race_moved_by_some_hours_still_matches(self):
+        # Miami 2026: planned at 20:00 UTC, OpenF1 meeting ends at 19:00
+        self.april.race_start = datetime(2026, 4, 12, 20, tzinfo=self.UTC)
+        self.april.save(update_fields=["race_start"])
+        meeting = self._meeting((2026, 4, 10), (2026, 4, 12), True)
+        meeting["end"] = datetime(2026, 4, 12, 19, tzinfo=self.UTC)
+
+        self._sync([meeting])
+
+        self.assertEqual(self._state(), (True, False, 1925))
+
     def test_meeting_without_weekend_is_only_reported(self):
         out = self._sync([self._meeting((2026, 5, 1), (2026, 5, 3), False, name="Miami Grand Prix")])
 
