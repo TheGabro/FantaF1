@@ -3,6 +3,7 @@ import json
 from django.core.management.base import BaseCommand, CommandError
 
 from fantaApp.models import EventProcessingStatus, Status
+from fantaApp.services.event_processing import CANCELLED_EVENT
 
 
 def _to_dict(event_status: EventProcessingStatus) -> dict:
@@ -30,6 +31,7 @@ class Command(BaseCommand):
                 "race__weekend", "qualifying__weekend"
             )
             .exclude(status=Status.PROCESSED)
+            .exclude(CANCELLED_EVENT)
             .order_by("eligible_after")
             .first()
         )

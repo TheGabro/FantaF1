@@ -1309,6 +1309,35 @@ class CancelledGrandPrixCreditTests(TestCase):
         su.apply_cancelled_gp_credits(season=2027)
         self.assertEqual(self._credits(), [2000, 30])
 
+    def test_choices_of_a_cancelled_gp_reserve_nothing(self):
+        team = Team.objects.create(
+            name="Fast Team", short_name="FST", api_id="team-fast", nationality="Italian"
+        )
+        driver = Driver.objects.create(
+            first_name="Driver", last_name="Test", short_name="DRV",
+            team=team, season=2026, api_id="driver-test",
+        )
+        for weekend in self.weekends[:2]:
+            PlayerRaceChoice.objects.create(
+                player=self.players[0],
+                race=Race.objects.create(weekend=weekend),
+                driver=driver,
+                spent_amount=40,
+            )
+        self._cancel(self.weekends[0])
+
+        self.assertEqual(costs.get_player_reserved_credit(player=self.players[0]), 40)
+
+    def test_standings_count_only_the_races_held(self):
+        for weekend in self.weekends:
+            Race.objects.create(weekend=weekend)
+        self._cancel(self.weekends[0])
+
+        _, total_races, remaining_races = dashboard._season_standings_rows(
+            self.championship, self.players
+        )
+        self.assertEqual((total_races, remaining_races), (2, 2))
+
     def test_command_dry_run_rolls_back(self):
         self._cancel(self.weekends[0])
         out = StringIO()
@@ -2944,6 +2973,18 @@ class EventProcessingServiceTests(TestCase):
         self._status(event=self.qualifying, status=Status.PROCESSED)
         self._status(event=self.race, status=Status.PROCESSED)
 
+        with self.assertRaises(CommandError) as ctx:
+            call_command("next_pair_events", stdout=StringIO())
+        self.assertEqual(ctx.exception.returncode, 99)
+
+    def test_cancelled_weekend_is_never_planned_nor_processed(self):
+        # #161: no results will ever come, the DAG must not wait for them
+        self._status(event=self.qualifying, hours_ago=2)
+        self._status(event=self.race)
+        self.weekend.deleted_at = self.now
+        self.weekend.save(update_fields=["deleted_at"])
+
+        self.assertEqual(list(ep.eligible_events(self.now)), [])
         with self.assertRaises(CommandError) as ctx:
             call_command("next_pair_events", stdout=StringIO())
         self.assertEqual(ctx.exception.returncode, 99)
@@ -7758,6 +7799,16 @@ class EnrollmentWindowTests(TestCase):
         self._first_weekend(timedelta(days=6), weekend_type="sprint")
 
         self.assertFalse(enrollment.enrollment_open(self.championship))
+
+    def test_cancelled_opener_moves_the_deadline_to_the_first_gp_held(self):
+        # #161: the opener in 3 days is cancelled, the next GP is in 10
+        self._first_weekend(timedelta(days=3), deleted_at=timezone.now())
+        Weekend.objects.create(
+            circuit=self.circuit, event_name="Chinese GP", round_number=2,
+            season=self.YEAR, qualifying_start=timezone.now() + timedelta(days=10),
+        )
+
+        self.assertTrue(enrollment.enrollment_open(self.championship))
 
     def test_finished_championship_is_closed(self):
         self.championship.active = False

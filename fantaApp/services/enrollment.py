@@ -1,6 +1,7 @@
 """When a championship accepts new players (#148).
 
-Every championship of a year starts with the first weekend of that season:
+Every championship of a year starts with the first weekend of that season
+that is not cancelled:
 - joining, and sending a join request, closes ENROLLMENT_CLOSES_BEFORE the
   first qualifying of the season;
 - managers can approve pending requests until FP1 of the first weekend.
@@ -16,7 +17,12 @@ from fantaApp.services.rules import ENROLLMENT_CLOSES_BEFORE
 
 
 def _first_weekend(year):
-    return Weekend.objects.filter(season=year).order_by("round_number").first()
+    # A cancelled opener moves the deadlines to the first Grand Prix held (#161)
+    return (
+        Weekend.objects.filter(season=year, deleted_at__isnull=True)
+        .order_by("round_number")
+        .first()
+    )
 
 
 def enrollment_deadline(year):

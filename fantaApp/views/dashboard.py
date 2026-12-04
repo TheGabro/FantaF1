@@ -393,7 +393,9 @@ def _season_standings_rows(championship, players):
     # Gare della stagione: quante in totale (proiezione) e quante ancora da correre
     # (budget residuo per gara). select_related evita una query per gara in event_start().
     races = list(
-        Race.objects.filter(weekend__season=championship.year).select_related("weekend")
+        Race.objects.filter(
+            weekend__season=championship.year, weekend__deleted_at__isnull=True
+        ).select_related("weekend")
     )
     total_races = len(races)
     remaining_races = sum(1 for race in races if not helper._event_has_started(race))
