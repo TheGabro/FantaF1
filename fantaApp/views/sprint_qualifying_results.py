@@ -19,7 +19,7 @@ from ..services import bonuses
 from . import session_state as ss
 from .all_choices.links import results_session_bar
 from .dashboard import _CHOICE_SLOT_LABELS, _weekend_sessions
-from .qualifying_results import _lap_time
+from .qualifying_results import _lap_time, _sort_by_grid
 from .weekend import _base_context, _breadcrumb, _origin_query
 from .weekend_teams import use_weekend_teams
 
@@ -113,6 +113,7 @@ def sprint_qualifying_results(request, championship_id, weekend_id, event_id):
         entry.q2 = _lap_time(entry.q2_time)
         entry.q3 = _lap_time(entry.q3_time)
         entry.picked_slot = slot_by_driver_id.get(entry.driver_id)
+    has_grid = _sort_by_grid(results, weekend, "sprint")
 
     picked_drivers = [slot["driver"] for slot in pick["slots"]] if pick else []
     use_weekend_teams(
@@ -139,6 +140,7 @@ def sprint_qualifying_results(request, championship_id, weekend_id, event_id):
             ),
             "event": qualifying,
             "session_state": state,
+            "has_grid": has_grid,
             "results": results,
             # None per chi non gioca: vede solo la classifica ufficiale.
             "player": player,

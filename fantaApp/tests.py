@@ -5345,6 +5345,27 @@ class SaturdayQualifyingResultsTests(WeekendPagesFixture, TestCase):
         self.assertContains(response, "1:21.123")
         self.assertNotContains(response, "Il tuo pronostico")
 
+    def test_with_the_grid_the_classification_follows_it(self):
+        # Smoke1 on pole, then a penalty drops him behind Smoke2
+        smoke1, smoke2 = (Driver.objects.get(api_id=f"drv-smoke-{n}") for n in (1, 2))
+        RaceStartingGrid.objects.filter(race=self.regular_race, driver=smoke1).update(position=3)
+        RaceStartingGrid.objects.filter(race=self.regular_race, driver=smoke2).update(position=1)
+
+        response = self.client.get(self.url)
+
+        self.assertTrue(response.context["has_grid"])
+        self.assertEqual([r.driver for r in response.context["results"]], [smoke2, smoke1])
+        self.assertContains(response, "▼ penalità")
+
+    def test_without_the_grid_the_classification_follows_the_qualifying(self):
+        RaceStartingGrid.objects.filter(race=self.regular_race).delete()
+
+        response = self.client.get(self.url)
+
+        self.assertFalse(response.context["has_grid"])
+        self.assertEqual([r.position for r in response.context["results"]], [1, 2])
+        self.assertNotContains(response, "▼ penalità")
+
 
 @override_settings(STORAGES=TEST_STORAGES)
 class SprintWeekendQualifyingResultsTests(WeekendPagesFixture, TestCase):
@@ -5627,6 +5648,18 @@ class SprintQualifyingResultsTests(WeekendPagesFixture, TestCase):
 
         bar = {item["label"]: item for item in response.context["session_bar"]}
         self.assertTrue(bar["Qualifiche Sprint"]["active"])
+
+    def test_with_the_grid_the_classification_follows_it(self):
+        # Smoke1 first in the shootout, then a penalty drops him behind Smoke2
+        smoke1, smoke2 = (Driver.objects.get(api_id=f"drv-smoke-{n}") for n in (1, 2))
+        RaceStartingGrid.objects.create(race=self.sprint_race, driver=smoke1, position=23)
+        RaceStartingGrid.objects.create(race=self.sprint_race, driver=smoke2, position=1)
+
+        response = self.client.get(self.url)
+
+        self.assertTrue(response.context["has_grid"])
+        self.assertEqual([r.driver for r in response.context["results"]], [smoke2, smoke1])
+        self.assertContains(response, "▼ penalità")
 
 
 @override_settings(STORAGES=TEST_STORAGES)
