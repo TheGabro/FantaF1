@@ -19,7 +19,7 @@ from django.core.management.base import CommandError
 from django.db import connection, transaction
 from django.template import Context, Template
 from django.template.loader import render_to_string
-from django.test import Client, TestCase, override_settings
+from django.test import Client, RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -27,6 +27,7 @@ from django.utils import timezone, translation
 from . import urls as fanta_urls
 from .templatetags import countries
 from .views import dashboard, invites
+from .views import weekend as weekend_views
 
 # In test DEBUG è sempre False, quindi lo storage WhiteNoise pretende il manifest
 # prodotto da collectstatic e qualsiasi template con {% static %} esplode. I test
@@ -4748,7 +4749,8 @@ class GrandPrixChoiceAccessTests(WeekendPagesFixture, TestCase):
 @override_settings(STORAGES=TEST_STORAGES)
 class SprintChoiceAccessTests(WeekendPagesFixture, TestCase):
     """Scelta della Sprint: dopo il via porta ai risultati (#185), senza griglia
-    rimanda al weekend (#190)."""
+    rimanda al weekend (#190), ha il pulsante dei risultati delle Qualifiche
+    Sprint (#199)."""
 
     def setUp(self):
         super().setUp()
@@ -4759,6 +4761,26 @@ class SprintChoiceAccessTests(WeekendPagesFixture, TestCase):
             "sprint_race_results", args=[c, w, self.sprint_race.id]
         )
         self.weekend_url = reverse("weekend_details", args=[c, w])
+        self.sprint_qualifying_results_url = reverse(
+            "sprint_race_qualifying_results", args=[c, w, self.sprint_qualifying.id]
+        )
+
+    def test_links_to_the_sprint_qualifying_results(self):
+        response = self.client.get(f"{self.url}?from=play")
+
+        self.assertContains(
+            response, f'href="{self.sprint_qualifying_results_url}?from=play"'
+        )
+        self.assertContains(response, "Risultati Qualifiche Sprint")
+
+    def test_sprint_qualifying_results_button_is_greyed_out_without_results(self):
+        self.sprint_qualifying.qualifying_entries.all().delete()
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, f'href="{self.sprint_qualifying_results_url}')
+        self.assertContains(response, 'aria-disabled="true"')
+        self.assertContains(response, "Risultati Qualifiche Sprint")
 
     def _start_sprint(self):
         self.sprint_weekend.sprint_start = timezone.now() - timedelta(minutes=5)
@@ -4976,7 +4998,8 @@ class SaturdayQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
 @override_settings(STORAGES=TEST_STORAGES)
 class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
     """#187: dopo il via la qualifica a slot dei weekend sprint porta ai risultati;
-    #200: pulsante «Risultati Sprint», la Sprint è già corsa."""
+    #200: pulsanti «Risultati Qualifiche Sprint» e «Risultati Sprint», le due
+    sessioni sono già corse."""
 
     def setUp(self):
         super().setUp()
@@ -4990,6 +5013,9 @@ class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
         self.results_url = reverse("race_qualifying_results", args=[c, w, q])
         self.sprint_results_url = reverse(
             "sprint_race_results", args=[c, w, self.sprint_race.id]
+        )
+        self.sprint_qualifying_results_url = reverse(
+            "sprint_race_qualifying_results", args=[c, w, self.sprint_qualifying.id]
         )
 
     def _start(self):
@@ -5026,6 +5052,77 @@ class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
 
         self.assertNotContains(response, f'href="{self.sprint_results_url}"')
         self.assertContains(response, 'aria-disabled="true"')
+
+    def test_links_to_the_sprint_qualifying_results(self):
+        response = self.client.get(f"{self.url}?from=play")
+
+        self.assertContains(
+            response, f'href="{self.sprint_qualifying_results_url}?from=play"'
+        )
+        # Le Qualifiche Sprint (venerdì) vengono prima della Sprint (sabato).
+        html = response.content.decode()
+        self.assertLess(
+            html.index("Risultati Qualifiche Sprint"),
+            html.index("Risultati Sprint<"),
+        )
+
+    def test_sprint_qualifying_results_button_is_greyed_out_without_results(self):
+        self.sprint_qualifying.qualifying_entries.all().delete()
+
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, f'href="{self.sprint_qualifying_results_url}')
+        self.assertContains(response, 'aria-disabled="true"', count=1)
+        # La Sprint ha i risultati: il suo pulsante resta attivo.
+        self.assertContains(response, f'href="{self.sprint_results_url}"')
+
+
+class ResultsButtonTests(WeekendPagesFixture, TestCase):
+    """#353: una sola funzione costruisce il pulsante verso i risultati di una
+    sessione del weekend, gara o qualifica (#198, #199, #200)."""
+
+    def _button(self, session, query=""):
+        request = RequestFactory().get(f"/scelta/{query}")
+        return weekend_views._results_button(
+            request, self.championship, session.weekend, session
+        )
+
+    def test_points_to_the_results_page_of_each_session(self):
+        c = self.championship.id
+        cases = [
+            (self.regular_qualifying, "race_qualifying_results"),
+            (self.sprint_qualifying, "sprint_race_qualifying_results"),
+            (self.regular_race, "regular_race_results"),
+            (self.sprint_race, "sprint_race_results"),
+        ]
+        for session, url_name in cases:
+            with self.subTest(url_name=url_name):
+                url = reverse(url_name, args=[c, session.weekend_id, session.id])
+
+                self.assertEqual(
+                    self._button(session, "?from=play"),
+                    {"url": f"{url}?from=play", "available": True},
+                )
+                self.assertEqual(self._button(session)["url"], url)
+
+    def test_not_available_without_the_classification(self):
+        self.sprint_qualifying.qualifying_entries.all().delete()
+        self.sprint_race.entries.all().delete()
+
+        self.assertFalse(self._button(self.sprint_qualifying)["available"])
+        self.assertFalse(self._button(self.sprint_race)["available"])
+        # Le altre sessioni hanno la classifica: restano attive.
+        self.assertTrue(self._button(self.regular_qualifying)["available"])
+        self.assertTrue(self._button(self.regular_race)["available"])
+
+    def test_no_button_without_the_session(self):
+        request = RequestFactory().get("/scelta/")
+
+        self.assertIsNone(
+            weekend_views._results_button(
+                request, self.championship, self.regular_weekend, None
+            )
+        )
 
 
 @override_settings(STORAGES=TEST_STORAGES)
