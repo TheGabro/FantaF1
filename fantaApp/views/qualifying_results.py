@@ -50,6 +50,22 @@ def _lap_time(duration):
     return f"{minutes}:{seconds:02d}.{milliseconds:03d}"
 
 
+def _sort_by_grid(results, weekend, race_type):
+    """Order qualifying results by the starting grid (penalties included),
+    the one the game scores. Return False while the grid is not in yet."""
+    grid = dict(
+        RaceStartingGrid.objects.filter(
+            race__weekend=weekend, race__type=race_type
+        ).values_list("driver_id", "position")
+    )
+    for entry in results:
+        entry.grid_position = grid.get(entry.driver_id)
+    if grid:
+        # Drivers missing from the grid go last
+        results.sort(key=lambda e: (e.grid_position is None, e.grid_position or 0))
+    return bool(grid)
+
+
 def _level_ticks(level):
     """[(etichetta, superato)] per Q1, Q2 e Top 3, a cascata dal livello raggiunto."""
     reached = MULTI_LEVELS.index(level) if level in MULTI_LEVELS else -1
@@ -156,6 +172,7 @@ def race_qualifying_results(request, championship_id, weekend_id, event_id):
         entry.q1 = _lap_time(entry.q1_time)
         entry.q2 = _lap_time(entry.q2_time)
         entry.q3 = _lap_time(entry.q3_time)
+    has_grid = _sort_by_grid(results, weekend, "regular")
 
     is_sprint_weekend = weekend.weekend_type == "sprint"
     pick, picked_drivers = None, []
@@ -190,6 +207,7 @@ def race_qualifying_results(request, championship_id, weekend_id, event_id):
             ),
             "event": qualifying,
             "session_state": state,
+            "has_grid": has_grid,
             "results": results,
             # None per chi non gioca: vede solo la classifica ufficiale.
             "player": player,
