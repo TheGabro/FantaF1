@@ -328,8 +328,9 @@ def _credits_context(current_championship_player):
         "reserved_credit": costs.get_player_reserved_credit(
             player=current_championship_player
         ),
-        "spendable_credit": costs.get_player_spendable_credit(
-            player=current_championship_player
+        # The real balance, without the last outbrake margin (#341)
+        "spendable_credit": max(
+            costs.get_player_balance(player=current_championship_player), 0
         ),
     }
 

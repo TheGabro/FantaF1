@@ -79,6 +79,53 @@ def get_regular_race_spent_amounts(
 
 
 # ============================================================================
+# Credits of a race choice and the last outbrake (#341)
+# ============================================================================
+
+
+def check_race_choice_credit(*, player, race, total_spent_amount) -> None:
+    """
+    Refuse a race choice the player cannot pay, then record the last outbrake:
+    the choice that takes the balance below zero (down to MIN_CREDIT), once
+    per season. Changing that choice to one that stays at or above zero
+    gives the last outbrake back.
+    """
+    if not costs.can_player_choose(player=player, race=race):
+        if costs.has_used_last_outbrake(player=player, race=race):
+            raise ValidationError(
+                "Hai già usato l'ultima staccata e hai finito i fantamilioni: non puoi più fare scelte."
+            )
+        raise ValidationError(
+            f"Sei sotto i {rules.MIN_CREDIT} fantamilioni: non puoi più fare scelte."
+        )
+
+    spendable_credit = costs.get_player_spendable_credit(
+        player=player, exclude_race=race
+    )
+    balance = costs.get_player_balance(player=player, exclude_race=race)
+    if total_spent_amount > spendable_credit:
+        # The spendable credit includes the last outbrake margin: say so (#341)
+        if costs.has_used_last_outbrake(player=player, race=race):
+            raise ValidationError(
+                f"Crediti insufficienti: questa scelta costa {total_spent_amount} fantamilioni, "
+                f"ma ne hai {balance}."
+            )
+        raise ValidationError(
+            f"Crediti insufficienti: questa scelta costa {total_spent_amount} fantamilioni. "
+            f"Ne hai {balance} e con l'ultima staccata puoi scendere al massimo a "
+            f"−{-rules.MIN_CREDIT}: puoi spenderne al massimo {spendable_credit}."
+        )
+
+    if balance - total_spent_amount < 0:
+        player.last_outbrake_race = race
+    elif player.last_outbrake_race_id == race.id:
+        player.last_outbrake_race = None
+    else:
+        return
+    player.save(update_fields=["last_outbrake_race"])
+
+
+# ============================================================================
 # Scelta piloti gara sprint
 # ============================================================================
 
@@ -117,13 +164,9 @@ def choose_sprint_race_drivers(*, player, race, drivers):
         driver_ids=driver_ids,
         options_by_driver_id=options_by_driver_id,
     )
-    spendable_credit = costs.get_player_spendable_credit(
-        player=player, exclude_race=race
+    check_race_choice_credit(
+        player=player, race=race, total_spent_amount=total_spent_amount
     )
-    if total_spent_amount > spendable_credit:
-        raise ValidationError(
-            f"Crediti insufficienti: te ne servono {total_spent_amount}, ma ne hai disponibili {spendable_credit}."
-        )
 
     PlayerRaceChoice.objects.filter(player=player, race=race).exclude(
         driver_id__in=driver_ids
@@ -196,13 +239,9 @@ def choose_regular_race_drivers(*, player, race, drivers, pupillo_driver):
     )
     total_spent_amount = sum(adjusted_costs_by_driver_id.values())
 
-    spendable_credit = costs.get_player_spendable_credit(
-        player=player, exclude_race=race
+    check_race_choice_credit(
+        player=player, race=race, total_spent_amount=total_spent_amount
     )
-    if total_spent_amount > spendable_credit:
-        raise ValidationError(
-            f"Crediti insufficienti: te ne servono {total_spent_amount}, ma ne hai disponibili {spendable_credit}."
-        )
 
     PlayerRaceChoice.objects.filter(player=player, race=race).exclude(
         driver_id__in=driver_ids
@@ -308,7 +347,8 @@ def apply_missed_qualifying_penalties(*, qualifying) -> list[PlayerQualifyingPen
     Penalize the players with no choice for a regular qualifying in a non-sprint
     weekend (D.1.a.2, #153). The malus of the last grid position is charged here,
     once, as its own debit: it is not part of the Grand Prix choice, so the
-    pupillo and the discounts never offset it. Credits never go below zero.
+    pupillo and the discounts never offset it. Charged in full, even below zero
+    (#341): a penalty never triggers the last outbrake.
 
     From the (GRACE + 1)-th missed choice of the season the best classified
     driver still available to the player is burned: marked as used, no bonus.
@@ -362,7 +402,7 @@ def apply_missed_qualifying_penalties(*, qualifying) -> list[PlayerQualifyingPen
             qualifying=qualifying,
             defaults={
                 "burned_driver_id": burned_driver_id,
-                "credit_charged": min(malus, max(player.available_credit, 0)),
+                "credit_charged": malus,
             },
         )
         if created:

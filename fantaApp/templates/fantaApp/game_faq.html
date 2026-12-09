@@ -135,8 +135,11 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
       <details class="border-b border-line px-5 py-3">
         <summary class="cursor-pointer font-semibold">E se non ho abbastanza fantamilioni?</summary>
         <p class="mt-2 text-muted">
-          I piloti che non puoi permetterti sono spenti nella griglia: non puoi salvare una scelta che non
-          puoi pagare. Con zero fantamilioni puoi scegliere solo piloti gratuiti.
+          Una volta sola nella stagione puoi scendere sotto zero, fino a −{{ rulebook.last_outbrake_limit }}
+          fantamilioni: è l'<span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span>, e la usi anche se scendi solo di poco. Dopo puoi scegliere
+          solo finché hai fantamilioni, senza più andare sotto zero; a zero o sotto non scegli più, nemmeno
+          i piloti gratuiti. I piloti che non puoi permetterti sono spenti nella griglia.
+          <a href="{% url 'game_rules' %}#fantamilioni" class="text-accent">Fantamilioni →</a>
         </p>
       </details>
       <details class="px-5 py-3">
@@ -247,8 +250,8 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
           Paghi comunque: ti viene tolta la spesa più bassa fatta da un altro giocatore del campionato per
           quel Gran Premio, e perdi gli sconti della qualifica (il malus invece resta). Dalla
           {{ rulebook.penalty_first_points_miss }}ª scelta mancata perdi anche punti, {{ rulebook.penalty_points_step }} in più
-          ogni volta: −{{ rulebook.penalty_examples.0 }}, −{{ rulebook.penalty_examples.1 }}, −{{ rulebook.penalty_examples.2 }}… I
-          fantamilioni non vanno mai sotto zero e, se li hai finiti, non perdi punti.
+          ogni volta: −{{ rulebook.penalty_examples.0 }}, −{{ rulebook.penalty_examples.1 }}, −{{ rulebook.penalty_examples.2 }}… La
+          penalità si paga per intero, anche sotto zero; se hai finito i fantamilioni, non perdi punti.
         </p>
       </details>
       <details class="border-b border-line px-5 py-3">
@@ -272,7 +275,8 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
       <details class="px-5 py-3">
         <summary class="cursor-pointer font-semibold">Si può scegliere una gara che non si può pagare?</summary>
         <p class="mt-2 text-muted">
-          No: il sito non salva una scelta che costa più dei fantamilioni che hai. Da regolamento una scelta
+          No: il sito non salva una scelta che ti porterebbe oltre il limite dell'<span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span> (o sotto
+          zero, se l'hai già usata). Da regolamento una scelta
           non pagabile verrebbe annullata e conterebbe come scelta mancata, con le stesse penalità.
         </p>
       </details>

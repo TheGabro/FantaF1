@@ -275,6 +275,154 @@ class SprintRaceChoiceTests(TestCase):
         self.assertEqual(self.player.available_credit, expected_credit)
 
 
+class LastOutbrakeTests(TestCase):
+    """#341: once per season a choice may take the balance below zero, down to MIN_CREDIT."""
+
+    setUp = SprintRaceChoiceTests.setUp
+    _create_driver = SprintRaceChoiceTests._create_driver
+
+    def _cost(self, driver, race=None):
+        race = race or self.sprint_race
+        return pc.get_sprint_race_spent_amount(
+            player=self.player,
+            race=race,
+            driver_ids=[driver.id],
+            options_by_driver_id={
+                option["driver"].id: option
+                for option in costs.get_sprint_race_driver_options(race=race)
+            },
+        )
+
+    def _set_credit(self, credit, last_outbrake_race=None):
+        self.player.available_credit = credit
+        self.player.last_outbrake_race = last_outbrake_race
+        self.player.save(update_fields=["available_credit", "last_outbrake_race"])
+
+    def _choose(self, driver, race=None):
+        pc.choose_sprint_race_drivers(
+            player=self.player, race=race or self.sprint_race, drivers=[driver]
+        )
+        self.player.refresh_from_db()
+
+    def _next_race(self):
+        """The sprint race of the following weekend, same grid."""
+        weekend = Weekend.objects.create(
+            circuit=self.circuit,
+            event_name="Next GP",
+            round_number=8,
+            season=2026,
+            weekend_type="sprint",
+            sprint_start=timezone.now() + timedelta(days=8),
+        )
+        race = Race.objects.create(weekend=weekend, type="sprint")
+        for driver, position in ((self.driver_1, 1), (self.driver_3, 20)):
+            RaceStartingGrid.objects.create(race=race, driver=driver, position=position)
+        return race
+
+    def test_choice_down_to_min_credit_is_the_last_outbrake(self):
+        self._set_credit(self._cost(self.driver_1) + rules.MIN_CREDIT)
+
+        self._choose(self.driver_1)
+
+        self.assertEqual(self.player.last_outbrake_race, self.sprint_race)
+        self.assertEqual(costs.get_player_balance(player=self.player), rules.MIN_CREDIT)
+
+    def test_choice_below_min_credit_is_refused(self):
+        self._set_credit(self._cost(self.driver_1) + rules.MIN_CREDIT - 1)
+
+        with self.assertRaisesMessage(ValidationError, "Crediti insufficienti"):
+            self._choose(self.driver_1)
+        self.player.refresh_from_db()
+        self.assertIsNone(self.player.last_outbrake_race_id)
+
+    def test_refusal_explains_the_last_outbrake_margin(self):
+        # Balance 0: the 30 that can be spent are the margin, not credits left
+        self._set_credit(0)
+        cost = self._cost(self.driver_1)
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            f"questa scelta costa {cost} fantamilioni. Ne hai 0 e con l'ultima staccata "
+            f"puoi scendere al massimo a −{-rules.MIN_CREDIT}: puoi spenderne al massimo "
+            f"{-rules.MIN_CREDIT}.",
+        ):
+            self._choose(self.driver_1)
+
+    def test_any_negative_balance_uses_the_last_outbrake(self):
+        # -5: the margin down to MIN_CREDIT is lost, no choice on the next race
+        self._set_credit(self._cost(self.driver_1) - 5)
+        self._choose(self.driver_1)
+        self.assertEqual(self.player.last_outbrake_race, self.sprint_race)
+
+        next_race = self._next_race()
+        self.assertFalse(costs.can_player_choose(player=self.player, race=next_race))
+        with self.assertRaisesMessage(ValidationError, "ultima staccata"):
+            self._choose(self.driver_3, race=next_race)
+
+    def test_choice_down_to_zero_is_not_the_last_outbrake(self):
+        self._set_credit(self._cost(self.driver_1))
+
+        self._choose(self.driver_1)
+
+        self.assertIsNone(self.player.last_outbrake_race_id)
+
+    def test_changing_the_choice_back_above_zero_gives_the_last_outbrake_back(self):
+        self._set_credit(self._cost(self.driver_1) - 5)
+        self._choose(self.driver_1)
+
+        self._choose(self.driver_3)
+
+        self.assertIsNone(self.player.last_outbrake_race_id)
+
+    def test_last_outbrake_choice_can_still_be_changed(self):
+        self._set_credit(self._cost(self.driver_1) - 5, last_outbrake_race=self.sprint_race)
+
+        self._choose(self.driver_1)
+
+        self.assertEqual(self.player.last_outbrake_race, self.sprint_race)
+
+    def test_free_choice_at_zero_before_the_last_outbrake(self):
+        self._set_credit(0)
+
+        self._choose(self.driver_3)
+
+        self.assertIsNone(self.player.last_outbrake_race_id)
+        self.assertEqual(
+            costs.get_player_spendable_credit(player=self.player, exclude_race=self.sprint_race),
+            -rules.MIN_CREDIT,
+        )
+
+    def test_negative_for_penalties_can_still_use_the_last_outbrake(self):
+        self._set_credit(-10)
+        self.assertEqual(
+            costs.get_player_spendable_credit(player=self.player, exclude_race=self.sprint_race),
+            -rules.MIN_CREDIT - 10,
+        )
+        self._choose(self.driver_3)
+        self.assertEqual(self.player.last_outbrake_race, self.sprint_race)
+
+        self._set_credit(rules.MIN_CREDIT - 1)
+        self.assertFalse(costs.can_player_choose(player=self.player, race=self.sprint_race))
+
+    def test_after_the_last_outbrake_choices_only_down_to_zero(self):
+        # -30, Grand Prix recovered +85: plays again down to zero, then stops
+        used_on = self._next_race()
+        self._set_credit(self._cost(self.driver_1) - 1, last_outbrake_race=used_on)
+        with self.assertRaisesMessage(ValidationError, "Crediti insufficienti"):
+            self._choose(self.driver_1)
+
+        self._set_credit(self._cost(self.driver_1), last_outbrake_race=used_on)
+        self._choose(self.driver_1)
+        self.assertEqual(self.player.last_outbrake_race, used_on)
+        self.assertEqual(costs.get_player_balance(player=self.player), 0)
+
+    def test_after_the_last_outbrake_no_free_choice_at_zero(self):
+        self._set_credit(0, last_outbrake_race=self._next_race())
+
+        with self.assertRaisesMessage(ValidationError, "ultima staccata"):
+            self._choose(self.driver_3)
+
+
 class GrandPrixChoiceTests(TestCase):
     def setUp(self):
         self.client = Client()
@@ -1279,14 +1427,16 @@ class CancelledGrandPrixCreditTests(TestCase):
         self.assertEqual(su.apply_cancelled_gp_credits(season=2026), [])
         self.assertEqual(self._credits(), [2000, 30])
 
-    def test_cancelled_gp_take_the_credit_down_to_zero(self):
+    def test_cancelled_gp_take_the_credit_even_below_zero(self):
+        # #341: the full amount, so a recovery gives back exactly what was taken
+        gp = rules.CANCELLED_GP_CREDIT
         self._cancel(self.weekends[0])
         su.apply_cancelled_gp_credits(season=2026)
-        self.assertEqual(self._credits(), [1925, 0])
+        self.assertEqual(self._credits(), [2000 - gp, 30 - gp])
 
         self._cancel(self.weekends[1])
         su.apply_cancelled_gp_credits(season=2026)
-        self.assertEqual(self._credits(), [1850, 0])
+        self.assertEqual(self._credits(), [2000 - 2 * gp, 30 - 2 * gp])
         self.championship.refresh_from_db()
         self.assertEqual(self.championship.cancelled_gp_applied, 2)
 
@@ -1294,8 +1444,9 @@ class CancelledGrandPrixCreditTests(TestCase):
         self._cancel(*self.weekends[:2])
         su.apply_cancelled_gp_credits(season=2026)
 
+        gp = rules.CANCELLED_GP_CREDIT
         self.assertEqual(su.apply_cancelled_gp_credits(season=2026), [])
-        self.assertEqual(self._credits(), [1850, 0])
+        self.assertEqual(self._credits(), [2000 - 2 * gp, 30 - 2 * gp])
 
     def test_recovered_gp_gives_the_credit_back(self):
         self._cancel(*self.weekends[:2])
@@ -1303,7 +1454,24 @@ class CancelledGrandPrixCreditTests(TestCase):
 
         self._cancel(self.weekends[0], cancelled=False)
         su.apply_cancelled_gp_credits(season=2026)
-        self.assertEqual(self._credits(), [1925, 75])
+        gp = rules.CANCELLED_GP_CREDIT
+        self.assertEqual(self._credits(), [2000 - gp, 30 - gp])
+
+    def test_cancelled_and_recovered_gp_leave_the_last_outbrake(self):
+        """#341: 30 -> 30 - GP -> 30, the last outbrake stays used."""
+        poor = self.players[1]
+        poor.last_outbrake_race = Race.objects.create(weekend=self.weekends[2])
+        poor.save(update_fields=["last_outbrake_race"])
+
+        self._cancel(self.weekends[0])
+        su.apply_cancelled_gp_credits(season=2026)
+        self.assertEqual(self._credits()[1], 30 - rules.CANCELLED_GP_CREDIT)
+
+        self._cancel(self.weekends[0], cancelled=False)
+        su.apply_cancelled_gp_credits(season=2026)
+        poor.refresh_from_db()
+        self.assertEqual(poor.available_credit, 30)
+        self.assertIsNotNone(poor.last_outbrake_race_id)
 
     def test_other_seasons_are_untouched(self):
         self._cancel(self.weekends[0])
@@ -1345,7 +1513,10 @@ class CancelledGrandPrixCreditTests(TestCase):
         with self.assertRaises(transaction.TransactionManagementError):
             call_command("apply_cancelled_gp_credits", season=2026, dry_run=True, stdout=out)
 
-        self.assertIn("rich (Coppa (2026)): 2000 -> 1925", out.getvalue())
+        self.assertIn(
+            f"rich (Coppa (2026)): 2000 -> {2000 - rules.CANCELLED_GP_CREDIT}",
+            out.getvalue(),
+        )
         self.assertEqual(self._credits(), [2000, 30])
 
 
@@ -1407,7 +1578,9 @@ class SyncCancelledWeekendsTests(TestCase):
             self._meeting((2026, 10, 2), (2026, 10, 4), False),
         ])
 
-        self.assertEqual(self._state(), (True, False, 1925))
+        self.assertEqual(
+            self._state(), (True, False, 2000 - rules.CANCELLED_GP_CREDIT)
+        )
 
     def test_flag_gone_recovers_the_weekend(self):
         self._sync([self._meeting((2026, 4, 10), (2026, 4, 12), True)])
@@ -1424,7 +1597,9 @@ class SyncCancelledWeekendsTests(TestCase):
 
         self._sync([meeting])
 
-        self.assertEqual(self._state(), (True, False, 1925))
+        self.assertEqual(
+            self._state(), (True, False, 2000 - rules.CANCELLED_GP_CREDIT)
+        )
 
     def test_meeting_without_weekend_is_only_reported(self):
         out = self._sync([self._meeting((2026, 5, 1), (2026, 5, 3), False, name="Miami Grand Prix")])
@@ -1614,7 +1789,8 @@ class MissedGrandPrixChoicePenaltyTests(TestCase):
             [0, 0, 0, 0],
         )
 
-    def test_credits_go_to_zero_not_below(self):
+    def test_credits_go_below_zero_without_last_outbrake(self):
+        # #341: the penalty is charged in full and never triggers the last outbrake
         self._choose(self.chooser_low, self.races[0], 30)
         self.missing.available_credit = 10
         self.missing.save()
@@ -1622,8 +1798,9 @@ class MissedGrandPrixChoicePenaltyTests(TestCase):
         player_scoring.compute_player_score_per_race(race=self.races[0])
 
         self.missing.refresh_from_db()
-        self.assertEqual(self.missing.available_credit, 0)
-        self.assertEqual(self._result(self.missing, self.races[0]).credit_spent, 10)
+        self.assertEqual(self.missing.available_credit, -20)
+        self.assertEqual(self._result(self.missing, self.races[0]).credit_spent, 30)
+        self.assertIsNone(self.missing.last_outbrake_race_id)
 
     def test_running_again_charges_credits_once(self):
         self._choose(self.chooser_low, self.races[0], 30)
@@ -1811,7 +1988,7 @@ class CreateChampionshipTests(TestCase):
         )
 
     def test_new_player_credit_is_net_of_the_cancelled_gp(self):
-        # #161: 2 GP already cancelled -> 2000 - 2 x 75
+        # #161: 2 GP already cancelled -> 2000 - 2 x CANCELLED_GP_CREDIT
         championship = Championship.objects.create(
             name="Coppa Ridotta", year=2026, cancelled_gp_applied=2
         )
@@ -1819,7 +1996,9 @@ class CreateChampionshipTests(TestCase):
         player = ChampionshipPlayer.objects.create(
             user=self.user, championship=championship, league=league, player_name="Dave"
         )
-        self.assertEqual(player.available_credit, 1850)
+        self.assertEqual(
+            player.available_credit, 2000 - 2 * rules.CANCELLED_GP_CREDIT
+        )
 
         # A credit given on creation is kept
         other = get_user_model().objects.create_user(
@@ -2133,14 +2312,16 @@ class InviteAndJoinTests(TestCase):
         self.assertNotContains(response, "Lega Estranea")
 
     def test_join_page_shows_the_credit_net_of_the_cancelled_gp(self):
-        # #161: 2 GP already cancelled -> 2000 - 2 x 75
+        # #161: 2 GP already cancelled -> 2000 - 2 x CANCELLED_GP_CREDIT
         self.championship.cancelled_gp_applied = 2
         self.championship.save(update_fields=["cancelled_gp_applied"])
         self.client.force_login(self.guest)
 
         response = self.client.get(self.join_url)
 
-        self.assertContains(response, "Parti con 1850 fantamilioni")
+        self.assertContains(
+            response, f"Parti con {2000 - 2 * rules.CANCELLED_GP_CREDIT} fantamilioni"
+        )
 
     def test_join_creates_the_player_in_the_selected_league(self):
         self.client.force_login(self.guest)
@@ -4632,6 +4813,30 @@ class SprintChoiceAccessTests(WeekendPagesFixture, TestCase):
         response = self.client.get(self.url)
 
         self.assertRedirects(response, self.weekend_url, fetch_redirect_response=False)
+
+    def test_page_asks_to_confirm_the_last_outbrake(self):
+        """#341: race-choice.js gets the real balance and turns the dialog on."""
+        player = ChampionshipPlayer.objects.get(user=self.user, championship=self.championship)
+        player.available_credit = 12
+        player.save(update_fields=["available_credit"])
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'data-balance="12"')
+        # The badge shows the real balance, not the margin of the last outbrake
+        self.assertContains(response, 'Fantamilioni disponibili: <strong class="ml-1">12</strong>')
+        self.assertContains(response, 'data-last-outbrake-available="true"')
+        self.assertContains(response, 'data-confirm-skip="true"')
+        self.assertContains(response, 'id="confirm-dialog"')
+
+    def test_no_confirmation_once_the_last_outbrake_is_used(self):
+        player = ChampionshipPlayer.objects.get(user=self.user, championship=self.championship)
+        player.last_outbrake_race = self.regular_race
+        player.save(update_fields=["last_outbrake_race"])
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'data-last-outbrake-available="false"')
 
 
 @override_settings(STORAGES=TEST_STORAGES)
@@ -7759,15 +7964,17 @@ class MissedRegularQualifyingChoicePenaltyTests(TestCase):
         self.missing.refresh_from_db()
         self.assertEqual(self.missing.available_credit, 2000 - 30)
 
-    def test_penalty_never_takes_credits_below_zero(self):
+    def test_penalty_is_charged_in_full_below_zero(self):
+        # #341: no floor for penalties, and no last outbrake
         self.missing.available_credit = 10
         self.missing.save(update_fields=["available_credit"])
 
         self._apply(self.qualifyings[0])
 
         self.missing.refresh_from_db()
-        self.assertEqual(self.missing.available_credit, 0)
-        self.assertEqual(self._penalty(self.qualifyings[0]).credit_charged, 10)
+        self.assertEqual(self.missing.available_credit, -20)
+        self.assertEqual(self._penalty(self.qualifyings[0]).credit_charged, 30)
+        self.assertIsNone(self.missing.last_outbrake_race_id)
 
     def test_sprint_weekend_qualifying_has_no_penalty(self):
         qualifying = self._create_qualifying(6, weekend_type="sprint")

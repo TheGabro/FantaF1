@@ -3,7 +3,10 @@
 
 {% block title %}{{ weekend.event_name }} · Gran Premio — Fanta F1{% endblock %}
 
-{% block extra_head %}<script defer src="{% static 'fantaApp/js/race-choice.js' %}"></script>{% endblock %}
+{% block extra_head %}
+<script defer src="{% static 'fantaApp/js/race-choice.js' %}"></script>
+<script defer src="{% static 'fantaApp/js/confirm-submit.js' %}"></script>
+{% endblock %}
 
 {% block championship_content %}
 {% include "fantaApp/_breadcrumb.html" %}
@@ -19,7 +22,8 @@
     {% endif %}
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    <span class="badge-muted">Fantamilioni spendibili: <strong class="ml-1">{{ spendable_credit }}</strong></span>
+    {# #341: the real balance, without the last outbrake margin #}
+    <span class="badge-muted">Fantamilioni disponibili: <strong class="ml-1">{{ balance }}</strong></span>
     {% if reserved_credit %}<span class="badge-warn">{{ reserved_credit }} FM prenotati su gare future</span>{% endif %}
     <span class="{% if regular_race_bonus.credit_change > 0 or regular_race_bonus.missed %}badge-warn{% elif regular_race_bonus.credit_change < 0 or regular_race_bonus.points_multiplier != 1 %}badge-ok{% else %}badge-muted{% endif %}">{% if regular_race_bonus.missed %}Qualifica non scelta{% else %}Risultato qualifica{% endif %}{% if regular_race_bonus.position %} (P{{ regular_race_bonus.position }}){% elif regular_race_bonus.level == "q1_pass" %} (Q1 superata){% elif regular_race_bonus.level == "q2_pass" %} (Q2 superata){% elif regular_race_bonus.level == "q3_top3" %} (top 3 centrata){% endif %}: {% if regular_race_bonus.missed %}penalità di {{ regular_race_bonus.penalty_credit }} FM già scalata{% elif regular_race_bonus.credit_change < 0 %}sconto {% widthratio regular_race_bonus.credit_change 1 -1 %} FM{% elif regular_race_bonus.credit_change > 0 %}malus +{{ regular_race_bonus.credit_change }} FM{% elif regular_race_bonus.position or regular_race_bonus.level != "none" %}nessuna variazione di costo{% else %}nessuno{% endif %}{% if regular_race_bonus.points_multiplier != 1 %} · punti ×{{ regular_race_bonus.points_multiplier }}{% endif %}</span>
   </div>
@@ -30,13 +34,16 @@
   Confermando lo stesso pupillo per weekend consecutivi il suo costo cala di 5 fantamilioni a gara, fino a −20.
 </p>
 
-<form method="post">{% csrf_token %}
+{# #341: race-choice.js turns the confirmation on when the choice uses the last outbrake #}
+<form method="post" data-confirm-submit data-confirm-skip="true">{% csrf_token %}
 
 <div id="race-choice-layout"
      data-max-drivers="2"
      data-has-pupillo="true"
      data-qualifying-bonus-credit-discount="{% widthratio regular_race_bonus.credit_change 1 -1 %}"
      data-spendable-credit="{{ spendable_credit|default:0 }}"
+     data-balance="{{ balance|default:0 }}"
+     data-last-outbrake-available="{{ last_outbrake_available|yesno:'true,false' }}"
      class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
 
   {% include "fantaApp/_start_grid.html" with with_breakdown=True with_pupillo=True %}
@@ -74,9 +81,25 @@
       </p>
     {% endif %}
 
-    <button id="save-selection-button" type="submit" class="btn-primary mt-4 w-full" disabled>Salva scelte</button>
+    {# Shown by race-choice.js when both drivers are chosen but no pupillo yet #}
+    <p id="pupillo-note" class="note mt-3 font-semibold text-warn" hidden>
+      Scegli il pupillo
+    </p>
+    {# #341: shown by race-choice.js when the total goes over the balance, within the limit #}
+    <p id="last-outbrake-note" class="note mt-3" hidden>
+      Puoi usare <span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span>.
+    </p>
+    {# #341: shown by race-choice.js when the total is over what can be spent #}
+    <p id="over-budget-note" class="note mt-3" hidden>
+      <strong class="text-accent">Troppo cara.</strong> Hai {{ balance }} fantamilioni{% if last_outbrake_available %}: con
+      l'<span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span> puoi scendere al massimo
+      a −{{ last_outbrake_limit }}, cioè spenderne {{ spendable_credit }}{% endif %}.
+    </p>
+
+    <button id="save-selection-button" type="submit" class="btn-primary mt-4 w-full" data-confirm-ok="Usa ultima staccata" data-confirm-highlight="ultima staccata" disabled>Salva scelte</button>
   </aside>
 </div>
 
 </form>
+{% include "fantaApp/_confirm_dialog.html" %}
 {% endblock %}

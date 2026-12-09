@@ -393,6 +393,10 @@ class ChampionshipPlayer(models.Model):
     player_name = models.CharField(max_length=50)
     # Empty on creation: save() fills it with the championship starting credit
     available_credit = models.IntegerField(blank=True)
+    # Race whose choice took the balance below zero: the last outbrake, once per season (#341)
+    last_outbrake_race = models.ForeignKey(
+        "Race", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     total_score = models.IntegerField(default=0)
     joined_at = models.DateTimeField(auto_now_add=True)
 

@@ -3,6 +3,10 @@
    #confirm-dialog (vedi _confirm_dialog.html) e il form parte solo dopo
    conferma. Il testo arriva da data-confirm-text sul bottone che ha fatto
    partire il submit, altrimenti dal valore di data-confirm-submit del form.
+   Con data-confirm-skip="true" il form salva senza chiedere: un altro script
+   può accendere la conferma solo quando serve (race-choice.js, #341).
+   data-confirm-highlight sul bottone: parola da far risaltare, nel testo e nel
+   bottone di conferma, con lo stile del logo (es. «ultima staccata», #341).
    Senza JS (o senza <dialog>) i form salvano direttamente: nessuna regressione. */
 (function () {
   'use strict';
@@ -20,6 +24,21 @@
 
   var pending = null;
 
+  /* Testo con la parola evidenziata, costruito senza innerHTML */
+  function setText(el, text, highlight, className) {
+    el.textContent = '';
+    var parts = highlight ? text.split(highlight) : [text];
+    parts.forEach(function (part, i) {
+      if (i) {
+        var mark = document.createElement('span');
+        mark.className = className;
+        mark.textContent = highlight;
+        el.appendChild(mark);
+      }
+      el.appendChild(document.createTextNode(part));
+    });
+  }
+
   Array.prototype.forEach.call(forms, function (form) {
     form.addEventListener('submit', function (event) {
       /* Secondo giro, dopo la conferma: lasciamo passare il submit */
@@ -27,16 +46,25 @@
         form.dataset.confirmed = '';
         return;
       }
+      if (form.dataset.confirmSkip === 'true') return;
       event.preventDefault();
 
       var submitter = event.submitter || form.querySelector('[type="submit"]');
       pending = { form: form, submitter: submitter };
 
-      textEl.textContent =
-        (submitter && submitter.dataset.confirmText) ||
-        form.dataset.confirmSubmit ||
-        'Vuoi confermare?';
-      okButton.textContent = (submitter && submitter.dataset.confirmOk) || 'Conferma';
+      var highlight = submitter && submitter.dataset.confirmHighlight;
+      setText(
+        textEl,
+        (submitter && submitter.dataset.confirmText) || form.dataset.confirmSubmit || 'Vuoi confermare?',
+        highlight,
+        'font-black uppercase italic tracking-tight text-accent'
+      );
+      setText(
+        okButton,
+        (submitter && submitter.dataset.confirmOk) || 'Conferma',
+        highlight,
+        'font-black uppercase italic tracking-tight'
+      );
 
       dialog.showModal();
     });

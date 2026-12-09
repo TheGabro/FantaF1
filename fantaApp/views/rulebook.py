@@ -68,6 +68,8 @@ def rulebook():
         "free_from_position": grid_costs[-1]["position"] + 1 if grid_costs else 1,
         "starting_credit": rules.STARTING_CREDIT,
         "cancelled_gp_credit": rules.CANCELLED_GP_CREDIT,
+        # Positive: the templates write it as −{{ last_outbrake_limit }} (#341)
+        "last_outbrake_limit": -rules.MIN_CREDIT,
         "pupillo_step": rules.PUPILLO_DISCOUNT_STEP,
         "pupillo_max": rules.PUPILLO_MAX_DISCOUNT,
         "max_picks_per_team": rules.REGULAR_QUALIFYING_MAX_PICKS_PER_TEAM,

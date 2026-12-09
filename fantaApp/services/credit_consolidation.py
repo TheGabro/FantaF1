@@ -73,7 +73,8 @@ def apply_cancelled_gp_credits(*, season) -> list:
     """
     Aligns the credits of every championship of `season` with the cancelled
     Grand Prix (Weekend.deleted_at, #161): CANCELLED_GP_CREDIT is taken for
-    each new cancellation and given back for each recovered Grand Prix.
+    each new cancellation and given back for each recovered Grand Prix, even
+    below zero (#341). The last outbrake is left untouched.
 
     Safe to run again: Championship.cancelled_gp_applied records what was applied.
 
@@ -88,9 +89,8 @@ def apply_cancelled_gp_credits(*, season) -> list:
             continue
         for player in championship.participants.select_for_update():
             old_credit = player.available_credit
-            # ponytail: a player stopped at 0 gets the full credit back on recovery,
-            # track the amount actually taken per player if that ever matters
-            player.available_credit = max(old_credit - delta, 0)
+            # Even below zero (#341): a recovery gives back exactly what was taken
+            player.available_credit = old_credit - delta
             player.save(update_fields=["available_credit"])
             changes.append((player, old_credit, player.available_credit))
         championship.cancelled_gp_applied = cancelled
