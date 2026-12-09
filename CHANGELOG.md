@@ -24,6 +24,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Scheda Gestione del campionato, visibile solo ai manager: i giocatori iscritti divisi per lega. Un manager può nominare manager un altro giocatore del campionato o togliergli il ruolo, anche a sé stesso; il campionato resta sempre con almeno un manager. Tutti i manager hanno gli stessi poteri.
 
 ### Changed
+- Risultati qualifica e Qualifiche Sprint: quando c'è la griglia di partenza la classifica segue la griglia (del GP o della Sprint), penalità incluse, perché è quella che conta nel gioco. La posizione in qualifica resta in una colonna a parte, con un segno per chi è stato penalizzato.
 - Penalità per scelta mancata del Gran Premio (#154) e della qualifica (#153): si pagano per intero anche sotto zero e non fanno scattare l'ultima staccata (#341).
 - GP cancellati (#161): il DAG e `process_pending_events` non elaborano i loro eventi, le scelte già fatte restano ma non prenotano fantamilioni, «Budget/gara» e «Proiezione» contano solo le gare che si corrono e le scadenze di iscrizione partono dal primo GP che si corre. Calendario, Prossimo weekend e Le mie scelte non li mostrano più e la loro pagina del weekend risponde 404.
 - Regolamento, domande frequenti, pagina del gioco e pagina di iscrizione leggono i fantamilioni iniziali da `rules.py`; la pagina di iscrizione mostra quelli del campionato, già ridotti dalle cancellazioni (#161).
