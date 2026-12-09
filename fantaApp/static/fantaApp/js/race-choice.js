@@ -38,6 +38,7 @@
   var saveButton = document.getElementById('save-selection-button');
   var overBudgetNote = document.getElementById('over-budget-note');
   var lastOutbrakeNote = document.getElementById('last-outbrake-note');
+  var pupilloNote = document.getElementById('pupillo-note');
 
   if (!rows.length || !inputsBox || !listBox || !totalEl) return;
 
@@ -140,10 +141,12 @@
       pupilloDiscountEl.classList.toggle('text-ok', pupDiscount > 0);
     }
 
+    var full = selectedIds.length === maxDrivers;
+    var missingPupillo = hasPupillo && !(pupilloId() && isSelected(pupilloId()));
+    if (pupilloNote) pupilloNote.hidden = !(full && missingPupillo);
+
     if (saveButton) {
-      var canSave = selectedIds.length === maxDrivers && !overBudget &&
-        (!hasPupillo || (!!pupilloId() && isSelected(pupilloId())));
-      saveButton.disabled = !canSave;
+      saveButton.disabled = !full || overBudget || missingPupillo;
     }
   }
 
