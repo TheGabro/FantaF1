@@ -33,13 +33,17 @@
 
 <div class="grid items-start gap-6 {% if results and player %}lg:grid-cols-3{% endif %}">
   {% if results %}
-  <!-- Classifica ufficiale -->
+  <!-- Classifica ufficiale; con la griglia segue l'ordine di partenza, penalità incluse -->
   <div class="card overflow-x-auto {% if player %}lg:col-span-2{% endif %}">
+    {% if has_grid %}
+      <p class="note px-4 pt-3">In ordine di griglia del Gran Premio, penalità incluse: è quella che conta nel gioco.</p>
+    {% endif %}
     <table class="table-clean min-w-[560px]">
       <thead>
         <tr>
-          <th class="w-16 !text-center">Pos.</th>
+          <th class="w-16 !text-center">{% if has_grid %}Griglia{% else %}Pos.{% endif %}</th>
           <th>Pilota</th>
+          {% if has_grid %}<th class="!text-center">Qualifica</th>{% endif %}
           <th class="!text-right">Q1</th>
           <th class="!text-right">Q2</th>
           <th class="!text-right">Q3</th>
@@ -49,8 +53,8 @@
         {% for result in results %}
         <tr {% if result.driver_id == selected_driver_id %}class="row-selected"{% endif %}>
           <td class="text-center">
-            <span class="pos-badge {% if result.position == 1 %}!bg-accent-strong !text-white !border-accent-strong{% endif %}">
-              {% if result.position %}P{{ result.position }}{% else %}—{% endif %}
+            <span class="pos-badge {% if has_grid and result.grid_position == 1 or not has_grid and result.position == 1 %}!bg-accent-strong !text-white !border-accent-strong{% endif %}">
+              {% if has_grid %}{% if result.grid_position %}P{{ result.grid_position }}{% else %}—{% endif %}{% elif result.position %}P{{ result.position }}{% else %}—{% endif %}
             </span>
           </td>
           <td class="team-{{ result.driver.team.short_name|slugify }}">
@@ -60,6 +64,14 @@
             <span class="note ml-1">{{ result.driver.team.short_name }}</span>
             {% if result.driver_id == selected_driver_id %}<span class="badge-accent ml-1">Tuo</span>{% endif %}
           </td>
+          {% if has_grid %}
+          <td class="text-center tabular-nums">
+            {% if result.position %}P{{ result.position }}{% else %}—{% endif %}
+            {% if result.position and result.grid_position and result.grid_position > result.position %}
+              <span class="ml-1 text-xs font-bold text-warn" title="Penalità in griglia">▼ penalità</span>
+            {% endif %}
+          </td>
+          {% endif %}
           <td class="text-right tabular-nums">{{ result.q1|default:"—" }}</td>
           <td class="text-right tabular-nums">{{ result.q2|default:"—" }}</td>
           <td class="text-right tabular-nums">{{ result.q3|default:"—" }}</td>
