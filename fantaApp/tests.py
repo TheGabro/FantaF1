@@ -334,6 +334,19 @@ class LastOutbrakeTests(TestCase):
         self.player.refresh_from_db()
         self.assertIsNone(self.player.last_outbrake_race_id)
 
+    def test_refusal_explains_the_last_outbrake_margin(self):
+        # Balance 0: the 30 that can be spent are the margin, not credits left
+        self._set_credit(0)
+        cost = self._cost(self.driver_1)
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            f"questa scelta costa {cost} fantamilioni. Ne hai 0 e con l'ultima staccata "
+            f"puoi scendere al massimo a −{-rules.MIN_CREDIT}: puoi spenderne al massimo "
+            f"{-rules.MIN_CREDIT}.",
+        ):
+            self._choose(self.driver_1)
+
     def test_any_negative_balance_uses_the_last_outbrake(self):
         # -5: the margin down to MIN_CREDIT is lost, no choice on the next race
         self._set_credit(self._cost(self.driver_1) - 5)
@@ -4788,6 +4801,8 @@ class SprintChoiceAccessTests(WeekendPagesFixture, TestCase):
         response = self.client.get(self.url)
 
         self.assertContains(response, 'data-balance="12"')
+        # The badge shows the real balance, not the margin of the last outbrake
+        self.assertContains(response, 'Fantamilioni disponibili: <strong class="ml-1">12</strong>')
         self.assertContains(response, 'data-last-outbrake-available="true"')
         self.assertContains(response, 'data-confirm-skip="true"')
         self.assertContains(response, 'id="confirm-dialog"')

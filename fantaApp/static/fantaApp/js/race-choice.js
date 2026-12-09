@@ -36,6 +36,8 @@
   var pupilloDiscountEl = document.getElementById('selected-pupillo-discount');
   var pupilloInput = document.getElementById('pupillo-driver-input');
   var saveButton = document.getElementById('save-selection-button');
+  var overBudgetNote = document.getElementById('over-budget-note');
+  var lastOutbrakeNote = document.getElementById('last-outbrake-note');
 
   if (!rows.length || !inputsBox || !listBox || !totalEl) return;
 
@@ -123,9 +125,15 @@
       total = Math.max(total - bonusDiscount, 0);
     }
 
+    /* Oltre lo spendibile (ultima staccata compresa) la scelta non si salva:
+       niente conferma, bottone spento e nota visibile (#341) */
+    var overBudget = total > spendableCredit;
+    var outbrake = refreshLastOutbrakeConfirm(total, overBudget);
     totalEl.textContent = String(total);
-    refreshLastOutbrakeConfirm(total);
-    totalEl.classList.toggle('text-accent', spendableCredit > 0 && total > spendableCredit);
+    /* Rosso anche oltre il saldo: si sta per usare l'ultima staccata */
+    totalEl.classList.toggle('text-accent', overBudget || outbrake);
+    if (overBudgetNote) overBudgetNote.hidden = !overBudget;
+    if (lastOutbrakeNote) lastOutbrakeNote.hidden = !outbrake;
 
     if (pupilloDiscountEl) {
       pupilloDiscountEl.textContent = pupDiscount ? '−' + pupDiscount + ' FM' : '—';
@@ -133,23 +141,24 @@
     }
 
     if (saveButton) {
-      var canSave = selectedIds.length === maxDrivers &&
+      var canSave = selectedIds.length === maxDrivers && !overBudget &&
         (!hasPupillo || (!!pupilloId() && isSelected(pupilloId())));
       saveButton.disabled = !canSave;
     }
   }
 
   /* Ultima staccata (#341): conferma solo se la scelta porta sotto zero */
-  function refreshLastOutbrakeConfirm(total) {
-    if (!form || !saveButton) return;
+  function refreshLastOutbrakeConfirm(total, overBudget) {
     var after = balance - total;
-    var outbrake = lastOutbrakeAvailable && after < 0;
+    var outbrake = lastOutbrakeAvailable && after < 0 && !overBudget;
+    if (!form || !saveButton) return outbrake;
     form.dataset.confirmSkip = outbrake ? 'false' : 'true';
     saveButton.dataset.confirmText = outbrake
       ? 'Con questa scelta i tuoi fantamilioni scendono a −' + (-after) +
         ": usi la tua ultima staccata, una sola per stagione. Dalle gare successive " +
         'non potrai più fare scelte. Fino alla partenza puoi ancora cambiarla.'
       : '';
+    return outbrake;
   }
 
   /* Caselle della griglia: selezione fissa, limite e stellina del pupillo.

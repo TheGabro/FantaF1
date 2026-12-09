@@ -102,12 +102,20 @@ def check_race_choice_credit(*, player, race, total_spent_amount) -> None:
     spendable_credit = costs.get_player_spendable_credit(
         player=player, exclude_race=race
     )
+    balance = costs.get_player_balance(player=player, exclude_race=race)
     if total_spent_amount > spendable_credit:
+        # The spendable credit includes the last outbrake margin: say so (#341)
+        if costs.has_used_last_outbrake(player=player, race=race):
+            raise ValidationError(
+                f"Crediti insufficienti: questa scelta costa {total_spent_amount} fantamilioni, "
+                f"ma ne hai {balance}."
+            )
         raise ValidationError(
-            f"Crediti insufficienti: te ne servono {total_spent_amount}, ma ne hai disponibili {spendable_credit}."
+            f"Crediti insufficienti: questa scelta costa {total_spent_amount} fantamilioni. "
+            f"Ne hai {balance} e con l'ultima staccata puoi scendere al massimo a "
+            f"−{-rules.MIN_CREDIT}: puoi spenderne al massimo {spendable_credit}."
         )
 
-    balance = costs.get_player_balance(player=player, exclude_race=race)
     if balance - total_spent_amount < 0:
         player.last_outbrake_race = race
     elif player.last_outbrake_race_id == race.id:

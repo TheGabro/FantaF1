@@ -22,7 +22,8 @@
     {% endif %}
   </div>
   <div class="flex flex-wrap items-center gap-2">
-    <span class="badge-muted">Fantamilioni spendibili: <strong class="ml-1">{{ spendable_credit }}</strong></span>
+    {# #341: the real balance, without the last outbrake margin #}
+    <span class="badge-muted">Fantamilioni disponibili: <strong class="ml-1">{{ balance }}</strong></span>
     {% if reserved_credit %}<span class="badge-warn">{{ reserved_credit }} FM prenotati su gare future</span>{% endif %}
     <span class="{% if regular_race_bonus.credit_change > 0 or regular_race_bonus.missed %}badge-warn{% elif regular_race_bonus.credit_change < 0 or regular_race_bonus.points_multiplier != 1 %}badge-ok{% else %}badge-muted{% endif %}">{% if regular_race_bonus.missed %}Qualifica non scelta{% else %}Risultato qualifica{% endif %}{% if regular_race_bonus.position %} (P{{ regular_race_bonus.position }}){% elif regular_race_bonus.level == "q1_pass" %} (Q1 superata){% elif regular_race_bonus.level == "q2_pass" %} (Q2 superata){% elif regular_race_bonus.level == "q3_top3" %} (top 3 centrata){% endif %}: {% if regular_race_bonus.missed %}penalità di {{ regular_race_bonus.penalty_credit }} FM già scalata{% elif regular_race_bonus.credit_change < 0 %}sconto {% widthratio regular_race_bonus.credit_change 1 -1 %} FM{% elif regular_race_bonus.credit_change > 0 %}malus +{{ regular_race_bonus.credit_change }} FM{% elif regular_race_bonus.position or regular_race_bonus.level != "none" %}nessuna variazione di costo{% else %}nessuno{% endif %}{% if regular_race_bonus.points_multiplier != 1 %} · punti ×{{ regular_race_bonus.points_multiplier }}{% endif %}</span>
   </div>
@@ -79,6 +80,17 @@
         {% if existing_choices.0.credit_applied %}✓ Fantamilioni già scalati.{% else %}Fantamilioni non ancora scalati: verranno addebitati alla partenza.{% endif %}
       </p>
     {% endif %}
+
+    {# #341: shown by race-choice.js when the total goes over the balance, within the limit #}
+    <p id="last-outbrake-note" class="note mt-3" hidden>
+      Puoi usare <span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span>.
+    </p>
+    {# #341: shown by race-choice.js when the total is over what can be spent #}
+    <p id="over-budget-note" class="note mt-3" hidden>
+      <strong class="text-accent">Troppo cara.</strong> Hai {{ balance }} fantamilioni{% if last_outbrake_available %}: con
+      l'<span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span> puoi scendere al massimo
+      a −{{ last_outbrake_limit }}, cioè spenderne {{ spendable_credit }}{% endif %}.
+    </p>
 
     <button id="save-selection-button" type="submit" class="btn-primary mt-4 w-full" data-confirm-ok="Usa ultima staccata" data-confirm-highlight="ultima staccata" disabled>Salva scelte</button>
   </aside>

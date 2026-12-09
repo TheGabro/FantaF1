@@ -14,7 +14,8 @@
 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
   <h2 class="heading">{{ weekend.event_name }} · <span class="text-warn">Sprint</span></h2>
   <div class="flex flex-wrap items-center gap-2">
-    <span class="badge-muted">Fantamilioni spendibili: <strong class="ml-1">{{ spendable_credit }}</strong></span>
+    {# #341: the real balance, without the last outbrake margin #}
+    <span class="badge-muted">Fantamilioni disponibili: <strong class="ml-1">{{ balance }}</strong></span>
     {% if reserved_credit %}<span class="badge-warn">{{ reserved_credit }} FM prenotati su altre Sprint future</span>{% endif %}
   </div>
 </div>
@@ -64,6 +65,17 @@
         {% if existing_choices.0.credit_applied %}✓ Fantamilioni già scalati.{% else %}Fantamilioni non ancora scalati: verranno addebitati alla partenza.{% endif %}
       </p>
     {% endif %}
+
+    {# #341: shown by race-choice.js when the total goes over the balance, within the limit #}
+    <p id="last-outbrake-note" class="note mt-3" hidden>
+      Puoi usare <span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span>.
+    </p>
+    {# #341: shown by race-choice.js when the total is over what can be spent #}
+    <p id="over-budget-note" class="note mt-3" hidden>
+      <strong class="text-accent">Troppo cara.</strong> Hai {{ balance }} fantamilioni{% if last_outbrake_available %}: con
+      l'<span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span> puoi scendere al massimo
+      a −{{ last_outbrake_limit }}, cioè spenderne {{ spendable_credit }}{% endif %}.
+    </p>
 
     <button id="save-selection-button" type="submit" class="btn-primary mt-4 w-full" data-confirm-ok="Usa ultima staccata" data-confirm-highlight="ultima staccata" disabled>Salva scelta</button>
   </aside>

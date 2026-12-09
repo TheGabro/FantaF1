@@ -413,6 +413,7 @@ def sprint_race_choice(request, championship_id, weekend_id, event_id):
         "spendable_credit": spendable_credit,
         "balance": balance,
         "last_outbrake_available": last_outbrake_available,
+        "last_outbrake_limit": -rules.MIN_CREDIT,
         "current_choice_total": current_choice_total,
     }
     return render(request, "fantaApp/sprint_race_choice.html", context)
@@ -602,6 +603,7 @@ def regular_race_choice(request, championship_id, weekend_id, event_id):
         "spendable_credit": spendable_credit,
         "balance": balance,
         "last_outbrake_available": last_outbrake_available,
+        "last_outbrake_limit": -rules.MIN_CREDIT,
         "current_choice_total": current_choice_total,
     }
     return render(request, "fantaApp/regular_race_choice.html", context)
