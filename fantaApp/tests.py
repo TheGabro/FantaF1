@@ -5060,7 +5060,12 @@ class LastOutbrakePagesTests(WeekendPagesFixture, TestCase):
             "championship_sprint_standings",
         ):
             with self.subTest(name=name):
-                self.assertContains(self.client.get(reverse(name, args=[c])), self.USED)
+                response = self.client.get(reverse(name, args=[c]))
+                self.assertContains(response, self.USED)
+                # Sotto 640 px sotto il nome, da 640 in su accanto
+                self.assertContains(
+                    response, '<span class="mt-1 block sm:mt-0 sm:ml-2 sm:inline">'
+                )
         # Nelle qualifiche si sceglie ancora: lì il badge non c'è
         self.assertNotContains(
             self.client.get(reverse("championship_qualifying_standings", args=[c])),
