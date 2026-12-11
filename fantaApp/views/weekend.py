@@ -19,7 +19,13 @@ from ..services import player_choices as pc
 from ..services import bonuses, costs, rules, helper
 from .weekend_teams import use_weekend_teams
 from .race_classification import race_classification
-from .dashboard import _mark_missing_grids, _player_choice_index, _weekend_sessions
+from .dashboard import (
+    _mark_missing_grids,
+    _mark_race_locks,
+    _player_choice_index,
+    _race_lock_reason,
+    _weekend_sessions,
+)
 from .all_choices.links import results_session_bar, weekend_page_links
 from . import session_state as ss
 
@@ -52,6 +58,8 @@ def weekend_detail(request, championship_id, weekend_id):
             session["event"].id,
         ) in already_chosen
     _mark_missing_grids(sessions)
+    # Gare che il giocatore non può più scegliere (#342): «Scegli» spento
+    _mark_race_locks(player, sessions)
 
     return render(
         request,
@@ -419,6 +427,8 @@ def sprint_race_choice(request, championship_id, weekend_id, event_id):
         "balance": balance,
         "last_outbrake_available": last_outbrake_available,
         "last_outbrake_limit": -rules.MIN_CREDIT,
+        # #342: griglia e «Salva» spenti, con il motivo
+        "race_lock": _race_lock_reason(player, race),
         "current_choice_total": current_choice_total,
     }
     return render(request, "fantaApp/sprint_race_choice.html", context)
@@ -602,6 +612,8 @@ def regular_race_choice(request, championship_id, weekend_id, event_id):
         "balance": balance,
         "last_outbrake_available": last_outbrake_available,
         "last_outbrake_limit": -rules.MIN_CREDIT,
+        # #342: griglia e «Salva» spenti, con il motivo
+        "race_lock": _race_lock_reason(player, race),
         "current_choice_total": current_choice_total,
     }
     return render(request, "fantaApp/regular_race_choice.html", context)

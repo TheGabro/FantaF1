@@ -38,6 +38,10 @@
               <p class="note">
                 {{ s.start|date:"D j M · H:i"|default:"orario da definire" }}{% if s.grid_missing %} · griglia non ancora disponibile{% endif %}
               </p>
+              {% if s.locked_reason and not s.has_started %}
+                {# #342: il motivo per cui la gara non si può più scegliere #}
+                <p class="note mt-1">Non puoi più scegliere le gare: {{ s.locked_reason }}. Le qualifiche puoi ancora sceglierle.</p>
+              {% endif %}
             </div>
           </div>
 
@@ -50,7 +54,7 @@
                 <span class="badge-muted shrink-0">Scelte chiuse</span>
               {% elif s.has_choice %}
                 <span class="badge-ok shrink-0">✓ Scelta effettuata</span>
-              {% else %}
+              {% elif not s.locked_reason %}
                 <span class="badge-muted shrink-0">Da scegliere</span>
               {% endif %}
             {% endif %}
@@ -61,6 +65,9 @@
               {% if s.all_choices_url %}
                 <a href="{{ s.all_choices_url }}" class="btn-secondary shrink-0">Scelte di tutti</a>
               {% endif %}
+            {% elif s.locked_reason %}
+              {# #342: chi non può più scegliere le gare #}
+              <span class="btn-secondary shrink-0" aria-disabled="true" title="Non puoi più scegliere le gare: {{ s.locked_reason }}">{% if s.has_choice %}Modifica{% else %}Scegli{% endif %}</span>
             {% elif s.grid_missing %}
               <span class="btn-secondary shrink-0" aria-disabled="true" title="Griglia non ancora disponibile">Scegli</span>
             {% else %}

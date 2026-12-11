@@ -33,6 +33,8 @@
   e i fantamilioni vengono scalati solo quando la Sprint parte.
 </p>
 
+{% include "fantaApp/_race_lock_note.html" %}
+
 {# #341: race-choice.js turns the confirmation on when the choice uses the last outbrake #}
 <form method="post" data-confirm-submit data-confirm-skip="true">{% csrf_token %}
 
@@ -43,6 +45,7 @@
      data-spendable-credit="{{ spendable_credit|default:0 }}"
      data-balance="{{ balance|default:0 }}"
      data-last-outbrake-available="{{ last_outbrake_available|yesno:'true,false' }}"
+     data-locked="{{ race_lock|yesno:'true,false' }}"
      class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
 
   {% include "fantaApp/_start_grid.html" %}

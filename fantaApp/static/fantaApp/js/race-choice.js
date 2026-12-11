@@ -7,6 +7,8 @@
    - data-spendable-credit: crediti spendibili (per evidenziare lo sforamento)
    - data-balance: saldo reale, prenotazioni sulle altre gare comprese (#341)
    - data-last-outbrake-available: "true" se l'ultima staccata è ancora da usare
+   - data-locked: "true" se il giocatore non può più scegliere le gare (#342):
+     griglia, stellina del pupillo e «Salva» restano spenti
    Se la scelta porta il saldo sotto zero (ultima staccata, #341) il salvataggio
    chiede conferma con il dialog di confirm-submit.js.
    Ogni casella della griglia ([data-driver-row]) espone i dati in data-driver-*
@@ -26,6 +28,7 @@
   var spendableCredit = Number(layout.dataset.spendableCredit || 0);
   var balance = Number(layout.dataset.balance || 0);
   var lastOutbrakeAvailable = layout.dataset.lastOutbrakeAvailable === 'true';
+  var locked = layout.dataset.locked === 'true';
   var form = layout.closest('form');
 
   var rows = Array.prototype.slice.call(document.querySelectorAll('[data-driver-row]'));
@@ -65,10 +68,10 @@
     var cost = Number(d.driverCost || 0);
 
     var action = '';
-    if (hasPupillo) {
-      action = isPup
-        ? '<p class="mt-2 text-sm font-bold text-accent">★ Pupillo ×' + (Number(d.driverPreviousPupilloStreak || 0) + 1) + '</p>'
-        : '<button type="button" data-set-pupillo="' + d.driverId + '" class="btn-secondary mt-2 !px-3 !py-1 text-sm">Imposta come pupillo</button>';
+    if (hasPupillo && isPup) {
+      action = '<p class="mt-2 text-sm font-bold text-accent">★ Pupillo ×' + (Number(d.driverPreviousPupilloStreak || 0) + 1) + '</p>';
+    } else if (hasPupillo && !locked) {
+      action = '<button type="button" data-set-pupillo="' + d.driverId + '" class="btn-secondary mt-2 !px-3 !py-1 text-sm">Imposta come pupillo</button>';
     }
 
     return (
@@ -133,8 +136,9 @@
     totalEl.textContent = String(total);
     /* Rosso anche oltre il saldo: si sta per usare l'ultima staccata */
     totalEl.classList.toggle('text-accent', overBudget || outbrake);
-    if (overBudgetNote) overBudgetNote.hidden = !overBudget;
-    if (lastOutbrakeNote) lastOutbrakeNote.hidden = !outbrake;
+    /* Bloccato (#342): il motivo è già in cima alla pagina */
+    if (overBudgetNote) overBudgetNote.hidden = locked || !overBudget;
+    if (lastOutbrakeNote) lastOutbrakeNote.hidden = locked || !outbrake;
 
     if (pupilloDiscountEl) {
       pupilloDiscountEl.textContent = pupDiscount ? '−' + pupDiscount + ' FM' : '—';
@@ -143,10 +147,10 @@
 
     var full = selectedIds.length === maxDrivers;
     var missingPupillo = hasPupillo && !(pupilloId() && isSelected(pupilloId()));
-    if (pupilloNote) pupilloNote.hidden = !(full && missingPupillo);
+    if (pupilloNote) pupilloNote.hidden = locked || !(full && missingPupillo);
 
     if (saveButton) {
-      saveButton.disabled = !full || overBudget || missingPupillo;
+      saveButton.disabled = locked || !full || overBudget || missingPupillo;
     }
   }
 
@@ -173,21 +177,22 @@
       var isPup = hasPupillo && pupilloId() === String(row.dataset.driverId);
       var button = row.querySelector('[data-select-driver]');
       var overBudget = row.dataset.overBudget === 'true';
-      var off = overBudget || (maxDrivers > 1 && !selected && full);
+      var off = locked || overBudget || (maxDrivers > 1 && !selected && full);
 
       row.classList.toggle('is-selected', selected);
       row.classList.toggle('is-off', off);
       if (button) {
         button.disabled = off;
         button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-        if (!overBudget) {
+        /* Fuori budget o bloccato: resta il title scritto dal template */
+        if (!overBudget && !locked) {
           button.title = off ? 'Hai già scelto ' + maxDrivers + ' piloti: togline uno per cambiare' : '';
         }
       }
 
       var star = row.querySelector('[data-set-pupillo]');
       if (star) {
-        star.hidden = !(hasPupillo && selected && full);
+        star.hidden = locked || !(hasPupillo && selected && full);
         star.textContent = isPup ? '★ Pupillo' : '☆ Pupillo';
         star.setAttribute('aria-pressed', isPup ? 'true' : 'false');
         star.classList.toggle('is-pupillo', isPup);
@@ -225,7 +230,7 @@
   if (hasPupillo && pupilloInput) {
     layout.addEventListener('click', function (event) {
       var target = event.target.closest('[data-set-pupillo]');
-      if (!target) return;
+      if (!target || locked) return;
       var id = String(target.getAttribute('data-set-pupillo'));
       if (!isSelected(id)) return;
       pupilloInput.value = id;
