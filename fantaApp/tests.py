@@ -8318,7 +8318,8 @@ class MissedRegularQualifyingChoicePagesTests(WeekendPagesFixture, TestCase):
 
         self.assertContains(response, "Qualifica non scelta")
         self.assertContains(response, "penalità di 30 FM già scalata")
-        self.assertContains(response, "Penalità qualifica non scelta")
+        # La riga nel riepilogo del costo è stata tolta dalla PR #357: resta il badge (#366).
+        self.assertNotContains(response, "Penalità qualifica non scelta")
 
     def test_qualifying_results_show_malus_and_burned_driver(self):
         response = self.client.get(
