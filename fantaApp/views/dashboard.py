@@ -332,7 +332,46 @@ def _credits_context(current_championship_player):
         "spendable_credit": max(
             costs.get_player_balance(player=current_championship_player), 0
         ),
+        # Badge «Ultima staccata usata» o riga «disponibile» (#342)
+        "last_outbrake_used": costs.has_used_last_outbrake(
+            player=current_championship_player
+        ),
     }
+
+
+def _race_lock_reason(player, race):
+    """
+    Perché il giocatore non può più scegliere i piloti di `race` (#342), "" se
+    può. La regola è del servizio (#341) e vale solo per le gare: le qualifiche
+    restano aperte.
+    """
+    if player is None or costs.can_player_choose(player=player, race=race):
+        return ""
+    if costs.has_used_last_outbrake(player=player, race=race):
+        return "ultima staccata già usata e fantamilioni a zero o sotto"
+    return f"sotto −{-rules.MIN_CREDIT} fantamilioni"
+
+
+def _mark_race_locks(player, sessions, cache=None):
+    """
+    Aggiunge locked_reason alle sessioni (#342): il motivo per cui una gara non
+    ancora partita non si può più scegliere, "" altrimenti. Una gara senza
+    scelta del giocatore non ha prenotazioni da escludere, quindi il motivo è
+    lo stesso per tutte: si calcola una volta e `cache` lo tiene tra i weekend.
+    Una gara già scelta si controlla da sola.
+    """
+    cache = {} if cache is None else cache
+    for session in sessions:
+        session["locked_reason"] = ""
+        if player is None or session["entity"] != "race" or session["has_started"]:
+            continue
+        race = session["event"]
+        if session["has_choice"]:
+            session["locked_reason"] = _race_lock_reason(player, race)
+        else:
+            if "no_choice" not in cache:
+                cache["no_choice"] = _race_lock_reason(player, race)
+            session["locked_reason"] = cache["no_choice"]
 
 
 # ───────────────────────────────────────────────────────────────────────────────
@@ -411,6 +450,8 @@ def _season_standings_rows(championship, players):
         rows.append(
             {
                 "player": player,
+                # Badge accanto al nome (#342): legge il campo, nessuna query
+                "last_outbrake_used": costs.has_used_last_outbrake(player=player),
                 "values": {
                     "points": _number(player.total_score),
                     "projection": _number(projection),
@@ -704,6 +745,8 @@ def championship_sprint_standings(request, championship_id):
     rows = [
         {
             "player": player,
+            # Badge accanto al nome (#342)
+            "last_outbrake_used": costs.has_used_last_outbrake(player=player),
             "values": {
                 "points": _number(stats["points"]),
                 "fia_points": _number(stats["fia_points"]),
@@ -966,7 +1009,8 @@ def _open_weekends(championship, player):
     """
     Weekend della stagione con sessioni ancora aperte, in ordine, e il numero
     totale di scelte che il giocatore deve ancora fare (None = non iscritto:
-    nessuna scelta risulta fatta).
+    nessuna scelta risulta fatta). Le gare che il giocatore non può più
+    scegliere (#342) non contano tra le scelte da fare.
     """
     already_chosen = set()
     if player:
@@ -974,6 +1018,7 @@ def _open_weekends(championship, player):
 
     open_weekends = []
     pending_count = 0
+    lock_cache = {}
     for weekend in _season_weekends(championship.year):
         all_sessions = _weekend_sessions(weekend)
         # Una sessione senza orario non risulta mai iniziata: a GP partito conta
@@ -992,9 +1037,14 @@ def _open_weekends(championship, player):
             ) in already_chosen
             if session["has_started"] or (gp_started and session["start"] is None):
                 continue  # sessione chiusa: la scelta non è più modificabile
-            if not session["has_choice"]:
-                pending_count += 1
             sessions.append(session)
+        _mark_race_locks(player, all_sessions, lock_cache)
+        pending = sum(
+            1
+            for session in sessions
+            if not session["has_choice"] and not session["locked_reason"]
+        )
+        pending_count += pending
         if sessions:
             open_weekends.append(
                 {
@@ -1003,9 +1053,7 @@ def _open_weekends(championship, player):
                     # Anche le sessioni già iniziate: Prossimo weekend mostra per
                     # quelle il pulsante dei risultati (#193).
                     "all_sessions": all_sessions,
-                    "pending": sum(
-                        1 for session in sessions if not session["has_choice"]
-                    ),
+                    "pending": pending,
                     # Prima sessione che chiude: è la scadenza vera del weekend.
                     "deadline": sessions[0]["start"],
                 }

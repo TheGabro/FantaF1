@@ -4678,7 +4678,6 @@ class GrandPrixResultsStateTests(WeekendPagesFixture, TestCase):
         self.assertNotContains(response, "La tua gara")
 
 
-
 @override_settings(STORAGES=TEST_STORAGES)
 class GrandPrixChoiceAccessTests(WeekendPagesFixture, TestCase):
     """Scelta del GP: dopo il via porta ai risultati (#184), senza griglia
@@ -4934,6 +4933,193 @@ class SprintStartingGridTests(WeekendPagesFixture, TestCase):
         self.assertTrue(expensive)
         self.assertTrue(all(o["over_budget"] for o in expensive))
         self.assertContains(response, "fuori budget")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class LastOutbrakePagesTests(WeekendPagesFixture, TestCase):
+    """#342: le pagine leggono dal servizio (#341) chi può ancora scegliere le
+    gare. Tre casi: sopra zero, ultima staccata, a zero o sotto dopo l'ultima
+    staccata (o sotto −30). Le qualifiche restano sempre aperte."""
+
+    LOCKED_AFTER_OUTBRAKE = "ultima staccata già usata e fantamilioni a zero o sotto"
+    LOCKED_BELOW_LIMIT = f"sotto −{-rules.MIN_CREDIT} fantamilioni"
+    AVAILABLE = 'tracking-tight text-accent">Ultima staccata</span>: disponibile'
+    USED = 'tracking-tight text-accent">ultima staccata</span> usata'
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        c, w = self.championship.id, self.regular_weekend.id
+        self.player = ChampionshipPlayer.objects.get(user=self.user)
+        self.next_weekend_url = reverse("championship_next_weekend", args=[c])
+        self.weekend_url = reverse("weekend_details", args=[c, w])
+        self.gp_url = reverse("regular_race_choice", args=[c, w, self.regular_race.id])
+        self.sprint_url = reverse(
+            "sprint_race_choice", args=[c, self.sprint_weekend.id, self.sprint_race.id]
+        )
+        self.qualifying_url = reverse(
+            "race_qualifying_choice", args=[c, w, self.regular_qualifying.id]
+        )
+        # Una gara diversa da quelle delle pagine provate: lì l'ultima staccata
+        # è «già usata»
+        self.other_race = Race.objects.get(weekend=self.sprint_weekend, type="regular")
+
+    def _set_credit(self, credit, last_outbrake_race=None):
+        self.player.available_credit = credit
+        self.player.last_outbrake_race = last_outbrake_race
+        self.player.save(update_fields=["available_credit", "last_outbrake_race"])
+
+    def _choose_gp(self, spent_amount):
+        for driver in Driver.objects.filter(api_id__startswith="drv-smoke-"):
+            PlayerRaceChoice.objects.create(
+                player=self.player,
+                race=self.regular_race,
+                driver=driver,
+                spent_amount=spent_amount,
+            )
+
+    def _assert_can_choose(self):
+        response = self.client.get(self.next_weekend_url)
+        self.assertContains(response, f'href="{self.gp_url}?from=play"')
+        self.assertNotContains(response, "Non puoi più scegliere le gare")
+        # Qualifiche e Gran Premio, tutte e due da fare
+        self.assertEqual(response.context["play_pending"], 2)
+        self.assertContains(self.client.get(self.gp_url), 'data-locked="false"')
+
+    def _assert_locked(self, reason):
+        response = self.client.get(self.next_weekend_url)
+        self.assertNotContains(response, f'href="{self.gp_url}?from=play"')
+        self.assertContains(
+            response,
+            f"Non puoi più scegliere le gare: {reason}. Le qualifiche puoi ancora sceglierle.",
+        )
+        self.assertContains(
+            response,
+            f'aria-disabled="true" title="Non puoi più scegliere le gare: {reason}"',
+        )
+        # Le qualifiche restano aperte e sono l'unica scelta da fare
+        self.assertContains(response, f'href="{self.qualifying_url}?from=play"')
+        self.assertEqual(response.context["play_pending"], 1)
+
+        weekend = self.client.get(self.weekend_url)
+        self.assertNotContains(weekend, f'href="{self.gp_url}"')
+        self.assertContains(weekend, f"Non puoi più scegliere le gare: {reason}.")
+        self.assertContains(weekend, f'href="{self.qualifying_url}"')
+
+        for url in (self.gp_url, self.sprint_url):
+            with self.subTest(url=url):
+                page = self.client.get(url)
+                self.assertContains(page, 'data-locked="true"')
+                self.assertContains(
+                    page, f"<strong>Non puoi più scegliere le gare:</strong> {reason}."
+                )
+                self.assertContains(
+                    page,
+                    f'disabled title="Non puoi più scegliere le gare: {reason}"',
+                    count=2,
+                )
+                # Il motivo è nell'avviso: niente «fuori budget» sulle caselle
+                self.assertNotContains(page, "fuori budget")
+
+    # ── Sopra zero ───────────────────────────────────────────────────────
+    def test_above_zero_choices_are_open_and_the_last_outbrake_is_available(self):
+        self._assert_can_choose()
+        self.assertContains(self.client.get(self.next_weekend_url), self.AVAILABLE)
+        self.assertContains(
+            self.client.get(
+                reverse("championship_my_choices", args=[self.championship.id])
+            ),
+            self.AVAILABLE,
+        )
+
+    # ── Ultima staccata ──────────────────────────────────────────────────
+    def test_negative_for_a_penalty_can_still_use_the_last_outbrake(self):
+        self._set_credit(-10)
+
+        self._assert_can_choose()
+
+    def test_the_last_outbrake_race_can_still_be_changed(self):
+        # Scelta del GP che porta a −20: è questa gara a usare l'ultima staccata
+        self._set_credit(20, last_outbrake_race=self.regular_race)
+        self._choose_gp(20)
+
+        response = self.client.get(self.next_weekend_url)
+
+        self.assertContains(response, f'href="{self.gp_url}?from=play"')
+        self.assertNotContains(response, "Non puoi più scegliere le gare")
+        self.assertContains(response, self.USED)
+        self.assertContains(self.client.get(self.gp_url), 'data-locked="false"')
+
+    def test_used_last_outbrake_badge_in_the_standings(self):
+        self._set_credit(-20, last_outbrake_race=self.other_race)
+        c = self.championship.id
+
+        for name in (
+            "championship_general_standings",
+            "championship_league_standings",
+            "championship_sprint_standings",
+        ):
+            with self.subTest(name=name):
+                self.assertContains(self.client.get(reverse(name, args=[c])), self.USED)
+        # Nelle qualifiche si sceglie ancora: lì il badge non c'è
+        self.assertNotContains(
+            self.client.get(reverse("championship_qualifying_standings", args=[c])),
+            self.USED,
+        )
+
+    def test_no_badge_while_the_last_outbrake_is_available(self):
+        response = self.client.get(
+            reverse("championship_general_standings", args=[self.championship.id])
+        )
+
+        self.assertNotContains(response, self.USED)
+
+    # ── A zero o sotto ───────────────────────────────────────────────────
+    def test_at_zero_after_the_last_outbrake_races_are_locked(self):
+        self._set_credit(0, last_outbrake_race=self.other_race)
+
+        self._assert_locked(self.LOCKED_AFTER_OUTBRAKE)
+        self.assertContains(self.client.get(self.next_weekend_url), self.USED)
+
+    def test_below_the_limit_races_are_locked(self):
+        self._set_credit(rules.MIN_CREDIT - 1)
+
+        self._assert_locked(self.LOCKED_BELOW_LIMIT)
+        self.assertContains(self.client.get(self.next_weekend_url), self.AVAILABLE)
+
+    def test_a_locked_race_already_chosen_shows_modifica_switched_off(self):
+        # Ultima staccata usata altrove e zero senza il GP: la scelta del GP
+        # resta, ma non si cambia più
+        self._set_credit(0, last_outbrake_race=self.other_race)
+        self._choose_gp(5)
+
+        response = self.client.get(self.next_weekend_url)
+
+        self.assertContains(
+            response,
+            f'aria-disabled="true" title="Non puoi più scegliere le gare: '
+            f'{self.LOCKED_AFTER_OUTBRAKE}">Modifica</span>',
+        )
+        self.assertContains(response, "✓ Scelta effettuata")
+
+    def test_queries_do_not_grow_with_the_weekends_when_locked(self):
+        self._set_credit(0, last_outbrake_race=self.other_race)
+        with CaptureQueriesContext(connection) as few:
+            self.client.get(self.next_weekend_url)
+        for round_number in range(3, 8):
+            weekend = Weekend.objects.create(
+                circuit=self.regular_weekend.circuit,
+                event_name=f"GP {round_number}",
+                round_number=round_number,
+                season=2026,
+                weekend_type="regular",
+                race_start=timezone.now() + timedelta(days=7 * round_number),
+            )
+            Race.objects.create(weekend=weekend, type="regular")
+        with CaptureQueriesContext(connection) as many:
+            self.client.get(self.next_weekend_url)
+
+        self.assertEqual(len(few.captured_queries), len(many.captured_queries))
 
 
 @override_settings(STORAGES=TEST_STORAGES)
@@ -7066,7 +7252,6 @@ class GrandPrixResultsStartingGridTests(WeekendPagesFixture, TestCase):
         self.assertContains(response, "Gara in corso")
         self.assertContains(response, 'class="start-grid"')
         self.assertNotContains(response, 'role="tablist"')
-
 
 
 @override_settings(STORAGES=TEST_STORAGES)
