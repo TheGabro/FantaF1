@@ -179,8 +179,19 @@ def sprint_qualifying_choice(request, championship_id, weekend_id, event_id):
         Qualifying, pk=event_id, weekend=weekend, type="sprint"
     )
 
-    # blocco modifiche se l'evento è già iniziato (solo UI)
-    event_started = helper._event_has_started(qualifying)
+    # Dal via la scelta è chiusa: si va ai risultati, anche con una POST (#188).
+    if helper._event_has_started(qualifying):
+        if request.method == "POST":
+            messages.error(
+                request, "Le Qualifiche Sprint sono iniziate: le scelte sono chiuse."
+            )
+        return redirect(
+            reverse(
+                "sprint_race_qualifying_results",
+                args=[champ.pk, weekend.pk, qualifying.pk],
+            )
+            + _origin_query(request)
+        )
 
     # slot codes in ordine
     slots = [
@@ -196,7 +207,7 @@ def sprint_qualifying_choice(request, championship_id, weekend_id, event_id):
             player=player
         ).select_related("driver")
     }
-    if request.method == "POST" and not event_started:
+    if request.method == "POST":
         submitted_by_slot = {
             code: request.POST.get(f"driver_{code}")
             for code, _ in slots  # DictCompenhension per estrarre i valori dei driver inviati, con chiavi come "sq1", "sq2", "sq3"
@@ -261,7 +272,6 @@ def sprint_qualifying_choice(request, championship_id, weekend_id, event_id):
         "slots": slots,
         "existing": existing,  # dict slot -> choice
         "drivers": drivers_avail,  # per i select ancora vuoti
-        "event_started": event_started,
     }
     return render(request, "fantaApp/sprint_race_qualifying_choice.html", context)
 

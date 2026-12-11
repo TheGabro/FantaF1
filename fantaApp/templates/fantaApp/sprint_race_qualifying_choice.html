@@ -11,19 +11,13 @@
 
 <h2 class="heading mb-2">{{ weekend.event_name }} · <span class="text-warn">Qualifiche Sprint</span></h2>
 
-{% if event_started %}
-  <div class="card-pad mb-5 border-accent/40">
-    <p class="font-bold text-accent">🏁 Le scelte per queste Qualifiche Sprint sono chiuse.</p>
-  </div>
-{% else %}
-  <p class="mb-5 text-muted">
-    <strong class="text-ink">Regole:</strong> pronostica un pilota per ciascuno slot.
-    Ogni pilota può comparire in un solo slot; puoi salvare anche solo alcune scelte.
-  </p>
-{% endif %}
+<p class="mb-5 text-muted">
+  <strong class="text-ink">Regole:</strong> pronostica un pilota per ciascuno slot.
+  Ogni pilota può comparire in un solo slot; puoi salvare anche solo alcune scelte.
+</p>
 
 <div class="mx-auto max-w-2xl">
-  {% if not event_started %}<form method="post">{% csrf_token %}{% endif %}
+  <form method="post">{% csrf_token %}
 
   <div class="space-y-3">
     {% for code, label in slots %}
@@ -31,40 +25,24 @@
         <span class="pos-badge shrink-0 !h-10 !w-14 uppercase">{{ code }}</span>
         <div class="min-w-0 flex-1">
           <p class="mb-1 font-bold">{{ label }}</p>
-          {% if event_started %}
-            {% with choice=existing|get_item:code %}
-              {% if choice %}
-                <p class="team-{{ choice.driver.team.short_name|slugify }}">
-                  <span class="team-chip">{{ choice.driver.first_name }} {{ choice.driver.last_name }}</span>
-                  <span class="note ml-1">{{ choice.driver.team.short_name }}</span>
-                </p>
-              {% else %}
-                <p class="text-muted">Nessun pronostico.</p>
-              {% endif %}
-            {% endwith %}
-          {% else %}
-            {% with choice=existing|get_item:code %}
-              <div class="form-field">
-                <select name="driver_{{ code }}" id="driver_{{ code }}" data-dedupe>
-                  <option value="">— scegli pilota —</option>
-                  {% for d in drivers %}
-                    <option value="{{ d.id }}" {% if choice and choice.driver_id == d.id %}selected{% endif %}>
-                      {{ d.team.short_name }} · {{ d.first_name }} {{ d.last_name }}
-                    </option>
-                  {% endfor %}
-                </select>
-              </div>
-            {% endwith %}
-          {% endif %}
+          {% with choice=existing|get_item:code %}
+            <div class="form-field">
+              <select name="driver_{{ code }}" id="driver_{{ code }}" data-dedupe>
+                <option value="">— scegli pilota —</option>
+                {% for d in drivers %}
+                  <option value="{{ d.id }}" {% if choice and choice.driver_id == d.id %}selected{% endif %}>
+                    {{ d.team.short_name }} · {{ d.first_name }} {{ d.last_name }}
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endwith %}
         </div>
-        {% if event_started %}{% if code in existing %}<span class="badge-ok shrink-0">✓</span>{% endif %}{% endif %}
       </div>
     {% endfor %}
   </div>
 
-  {% if not event_started %}
-    <button type="submit" class="btn-primary mt-5 w-full">Salva i pronostici</button>
+  <button type="submit" class="btn-primary mt-5 w-full">Salva i pronostici</button>
   </form>
-  {% endif %}
 </div>
 {% endblock %}
