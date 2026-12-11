@@ -26,6 +26,7 @@ from ..dashboard import _weekend_sessions
 from ._common import PLAYER_SORTS, page_access, page_context, sort_headers, sort_rows
 from .links import SUMMARY
 from .race_qualifying import qualifying_outcomes, qualifying_picks, qualifying_row
+from ..championship.access import championship_visible
 
 SORTS = {
     **PLAYER_SORTS,
@@ -43,6 +44,7 @@ SESSION_OF = {
 
 
 @login_required
+@championship_visible
 def weekend_all_choices(request, championship_id, weekend_id):
     champ, weekend, player, denied = page_access(request, championship_id, weekend_id)
     if denied:

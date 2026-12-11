@@ -23,6 +23,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.views.generic import RedirectView
 
 from . import urls as fanta_urls
 from .templatetags import countries
@@ -2985,6 +2986,201 @@ class WeekendPagesFixture:
         }
 
 
+class PublicChampionshipMixin:
+    """Il campionato del fixture nasce privato, e un privato lo vedono solo i
+    suoi giocatori e manager (#50): le classi che provano chi non è iscritto
+    lo rendono pubblico, l'unico caso in cui quelle pagine si aprono ancora."""
+
+    def setUp(self):
+        super().setUp()
+        self.championship.is_private = False
+        self.championship.save(update_fields=["is_private"])
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class PrivateChampionshipVisibilityTests(WeekendPagesFixture, TestCase):
+    """#50: un campionato privato lo vedono solo i suoi giocatori e i suoi
+    manager, anche quelli che non giocano; gli altri tornano a I miei
+    campionati con un messaggio. I pubblici restano come prima."""
+
+    CHOICE_PAGES = (
+        "sprint_race_qualifying_choice",
+        "race_qualifying_choice",
+        "race_qualifying_multi_choice",
+        "sprint_race_choice",
+        "regular_race_choice",
+    )
+
+    def championship_pages(self):
+        return {
+            name: args
+            for name, args in self.pages().items()
+            if args[:1] == [self.championship.id]
+        }
+
+    def _new_user(self, username):
+        return get_user_model().objects.create_user(
+            username=username, email=f"{username}@example.com", password="password123"
+        )
+
+    def test_outsiders_go_back_to_their_championships(self):
+        self.assertTrue(self.championship.is_private)
+        self.client.force_login(self.outsider)
+
+        for name, args in self.championship_pages().items():
+            with self.subTest(route=name):
+                response = self.client.get(reverse(name, args=args), follow=True)
+
+                self.assertRedirects(response, reverse("user_dashboard"))
+                self.assertContains(
+                    response,
+                    "«Smoke Cup» è privato: lo vedono solo i suoi giocatori "
+                    "e i suoi manager.",
+                )
+
+    def test_outsiders_cannot_post_either(self):
+        player = ChampionshipPlayer.objects.create(
+            user=self._new_user("pilota"),
+            championship=self.championship,
+            league=self.league,
+            player_name="Pilota",
+        )
+        self.client.force_login(self.outsider)
+        urls = (
+            reverse("regular_race_choice", args=self.pages()["regular_race_choice"]),
+            reverse("championship_promote_manager", args=[self.championship.id, player.id]),
+        )
+
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.post(url, {})
+
+                self.assertRedirects(
+                    response, reverse("user_dashboard"), fetch_redirect_response=False
+                )
+        self.assertFalse(PlayerRaceChoice.objects.exists())
+        self.assertFalse(ChampionshipManager.objects.filter(user=player.user).exists())
+
+    def test_pending_request_gets_its_own_message(self):
+        # Diretta e non dal servizio: le iscrizioni al fixture del 2026 sono chiuse.
+        ChampionshipJoinRequest.objects.create(
+            user=self.outsider, championship=self.championship, player_name="Spettatore"
+        )
+        self.client.force_login(self.outsider)
+
+        response = self.client.get(
+            reverse("championship_info", args=[self.championship.id]), follow=True
+        )
+
+        self.assertRedirects(response, reverse("user_dashboard"))
+        self.assertContains(
+            response, "La tua richiesta per «Smoke Cup» è in attesa del manager."
+        )
+        self.assertNotContains(response, "è privato")
+
+    def test_players_see_the_pages_as_before(self):
+        user = self._new_user("pilota")
+        ChampionshipPlayer.objects.create(
+            user=user, championship=self.championship, league=self.league, player_name="Pilota"
+        )
+        self.client.force_login(user)
+
+        for name, args in self.championship_pages().items():
+            if name == "championship_manage_players":  # riservata ai manager
+                continue
+            with self.subTest(route=name):
+                response = self.client.get(reverse(name, args=args))
+
+                self.assertEqual(response.status_code, 200)
+
+    def test_managers_who_do_not_play_see_the_pages_as_before(self):
+        manager = self._new_user("direttore")
+        ChampionshipManager.objects.create(user=manager, championship=self.championship)
+        self.client.force_login(manager)
+
+        for name, args in self.championship_pages().items():
+            # Le scelte e la disiscrizione servono solo a chi gioca.
+            if name in self.CHOICE_PAGES or name == "championship_leave":
+                continue
+            with self.subTest(route=name):
+                response = self.client.get(reverse(name, args=args))
+
+                self.assertEqual(response.status_code, 200)
+
+    def test_public_championships_are_unchanged(self):
+        self.championship.is_private = False
+        self.championship.save(update_fields=["is_private"])
+        self.client.force_login(self.outsider)
+        pages = self.pages()
+
+        for name in (
+            "championship_dashboard",
+            "championship_calendar",
+            "championship_league_standings",
+            "championship_info",
+            "weekend_details",
+            "regular_race_results",
+            "race_qualifying_results",
+        ):
+            with self.subTest(route=name):
+                response = self.client.get(reverse(name, args=pages[name]))
+
+                self.assertEqual(response.status_code, 200)
+
+        # Le scelte di tutti restano di giocatori e manager.
+        response = self.client.get(
+            reverse("weekend_all_choices", args=pages["weekend_all_choices"])
+        )
+        self.assertRedirects(
+            response,
+            reverse("championship_dashboard", args=[self.championship.id]),
+            fetch_redirect_response=False,
+        )
+
+    def test_join_page_of_a_private_championship_still_opens(self):
+        # Next season: enrollment is still open (#148).
+        private = Championship.objects.create(name="Privato 2027", year=2027)
+        League.objects.create(championship=private, name="Lega Privata")
+        self.client.force_login(self.outsider)
+
+        response = self.client.get(reverse("join_championship", args=[private.id]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["is_request"])
+
+    def test_anonymous_users_still_go_to_the_login(self):
+        url = reverse("championship_info", args=[self.championship.id])
+
+        response = self.client.get(url)
+
+        self.assertRedirects(
+            response, f"{reverse('login')}?next={url}", fetch_redirect_response=False
+        )
+
+    def test_missing_championship_is_not_found(self):
+        self.client.force_login(self.outsider)
+
+        response = self.client.get(reverse("championship_info", args=[999]))
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_every_championship_page_checks_the_access(self):
+        """Una pagina nuova con championship_id non resta aperta per dimenticanza.
+        Fuori: l'iscrizione, da cui passa la richiesta di accesso, e i rimandi
+        dei vecchi indirizzi, che portano a una pagina già controllata."""
+        for pattern in fanta_urls.urlpatterns:
+            if "championship_id" not in str(pattern.pattern):
+                continue
+            if pattern.name == "join_championship":
+                continue
+            if getattr(pattern.callback, "view_class", None) is RedirectView:
+                continue
+            with self.subTest(route=pattern.name):
+                self.assertTrue(
+                    getattr(pattern.callback, "championship_visible", False)
+                )
+
+
 @override_settings(STORAGES=TEST_STORAGES)
 class PageSmokeTests(WeekendPagesFixture, TestCase):
     """Rete di sicurezza per i refactoring (#53): ogni rotta si apre senza errori."""
@@ -3075,7 +3271,7 @@ class PageSmokeTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class NotEnrolledWeekendPagesTests(WeekendPagesFixture, TestCase):
+class NotEnrolledWeekendPagesTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """Chi non gioca il campionato (es. un manager che non partecipa) non deve
     prendere un 500 sulle pagine del weekend (#58)."""
 
@@ -4135,7 +4331,7 @@ class AccountChangePasswordTests(TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class ChampionshipEntryTests(WeekendPagesFixture, TestCase):
+class ChampionshipEntryTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#155: si entra in un campionato per giocare (o per gestirlo); le schede
     sono Gioca · Classifiche · Info · Gestione."""
 
@@ -4231,7 +4427,7 @@ class ChampionshipEntryTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class LeaveChampionshipTests(WeekendPagesFixture, TestCase):
+class LeaveChampionshipTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#160: un giocatore che non è manager lascia il campionato scrivendone il nome."""
 
     def setUp(self):
@@ -4598,7 +4794,7 @@ class WeekendTeamColourTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class GrandPrixResultsStateTests(WeekendPagesFixture, TestCase):
+class GrandPrixResultsStateTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#191: i risultati del GP si aprono dal via, con la propria scelta e lo
     stato della gara finché i risultati non sono importati."""
 
@@ -5489,7 +5685,7 @@ class NextWeekendSessionsTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class SaturdayQualifyingResultsTests(WeekendPagesFixture, TestCase):
+class SaturdayQualifyingResultsTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#195: risultati della qualifica del sabato, con il proprio pronostico."""
 
     def setUp(self):
@@ -5695,7 +5891,7 @@ class SprintWeekendQualifyingResultsTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class SprintQualifyingResultsTests(WeekendPagesFixture, TestCase):
+class SprintQualifyingResultsTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#197: risultati delle Qualifiche Sprint. Esiti dei tre slot a cascata dal
     livello del servizio, sulla griglia della Sprint, e bonus sulla Sprint."""
 
@@ -5896,7 +6092,7 @@ class SprintQualifyingResultsTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class GrandPrixAllChoicesTests(WeekendPagesFixture, TestCase):
+class GrandPrixAllChoicesTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#203: scelte di tutti i giocatori nel GP. Prima del via solo quanti hanno
     scelto; dal via una riga per giocatore, filtro per lega e colonne ordinabili."""
 
@@ -6058,7 +6254,7 @@ class SprintAllChoicesTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class SaturdayQualifyingAllChoicesTests(WeekendPagesFixture, TestCase):
+class SaturdayQualifyingAllChoicesTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#205: scelte di tutti i giocatori nelle Qualifiche del sabato. Posizione e
     punti qualifica dalla classifica, sconto e moltiplicatore dalla griglia del GP."""
 
@@ -6361,7 +6557,7 @@ class SprintWeekendQualifyingAllChoicesTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class WeekendAllChoicesTests(WeekendPagesFixture, TestCase):
+class WeekendAllChoicesTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#208: riepilogo del weekend per giocatore. Somme di fantamilioni, punti e
     punti qualifica, uguali alle pagine delle sessioni; dettaglio per sessione;
     le sessioni non iniziate restano «da disputare» senza dati."""
@@ -6608,7 +6804,7 @@ class PointsDecimalsTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class WeekendPageAllChoicesTests(WeekendPagesFixture, TestCase):
+class WeekendPageAllChoicesTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#214, #284: nella pagina del weekend «Scelte di tutti» sulla riga di ogni
     sessione dal via e, a destra, il riepilogo del weekend; solo giocatori e
     manager. Niente più card «Risultati ufficiali»: i risultati stanno sulle righe."""
@@ -6836,7 +7032,7 @@ class AllChoicesSessionBarTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class NextWeekendAllChoicesLinksTests(WeekendPagesFixture, TestCase):
+class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#285: in Prossimo weekend «Hanno scelto X/Y» porta alle scelte di tutti
     della sessione e, dal via, «Scelte di tutti» sta accanto a «Risultati», come
     nella pagina del weekend. Solo giocatori e manager."""
@@ -7045,7 +7241,7 @@ class SelfHostedFontTests(TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class ResultsSessionBarTests(WeekendPagesFixture, TestCase):
+class ResultsSessionBarTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#283: nei risultati la barra delle sessioni del weekend, senza il
     riepilogo, per chiunque apra i risultati."""
 
@@ -7160,7 +7356,7 @@ class ResultsSessionBarTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class ResultsAllChoicesButtonTests(WeekendPagesFixture, TestCase):
+class ResultsAllChoicesButtonTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#209, #210, #211, #212: dai risultati di GP, Sprint e qualifiche il
     pulsante «Scelte di tutti» porta a #203, #204 e #205/#206, solo per
     giocatori e manager del campionato."""
@@ -7406,7 +7602,7 @@ class SprintResultsStateTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
-class WeekendDetailSessionsTests(WeekendPagesFixture, TestCase):
+class WeekendDetailSessionsTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#61: pagina del weekend con orario, stato della scelta e un solo pulsante
     per sessione, secondo lo stato, come Prossimo weekend (#193)."""
 

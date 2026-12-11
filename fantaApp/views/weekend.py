@@ -28,9 +28,11 @@ from .dashboard import (
 )
 from .all_choices.links import results_session_bar, weekend_page_links
 from . import session_state as ss
+from .championship.access import championship_visible
 
 
 @login_required
+@championship_visible
 def weekend_detail(request, championship_id, weekend_id):
     """Sessioni del weekend con orario, stato della scelta e i pulsanti secondo
     lo stato (#61), come Prossimo weekend (#193): «Scegli»/«Modifica» finché si
@@ -164,6 +166,7 @@ def _breadcrumb(request, championship, weekend, current=None):
 #  1) Sprint‑Qualifying
 # ───────────────────────────────────────────────────────────────────────────────
 @login_required
+@championship_visible
 @transaction.atomic
 def sprint_qualifying_choice(request, championship_id, weekend_id, event_id):
     """
@@ -280,6 +283,7 @@ def sprint_qualifying_choice(request, championship_id, weekend_id, event_id):
 # # 2) Regular Race Qualifying  (1 pilota)
 # # ───────────────────────────────────────────────────────────────────────────────
 @login_required
+@championship_visible
 def race_qualifying_choice(request, championship_id, weekend_id, event_id):
     """
     Pagina che mostra il pilota scelto per la Qualifying regolare.
@@ -303,6 +307,7 @@ def race_qualifying_choice(request, championship_id, weekend_id, event_id):
 # # 3) Sprint‑Race  (1 piloti, no pupillo)
 # # ───────────────────────────────────────────────────────────────────────────────
 @login_required
+@championship_visible
 @transaction.atomic
 def sprint_race_choice(request, championship_id, weekend_id, event_id):
     """
@@ -448,6 +453,7 @@ def sprint_race_choice(request, championship_id, weekend_id, event_id):
 # # 4) Grand Prix  (2 piloti + pupillo)
 # # ───────────────────────────────────────────────────────────────────────────────
 @login_required
+@championship_visible
 @transaction.atomic
 def regular_race_choice(request, championship_id, weekend_id, event_id):
     champ, weekend, player = _base_context(request, championship_id, weekend_id)
@@ -1009,6 +1015,7 @@ def _render_race_results_page(
 
 
 @login_required
+@championship_visible
 def sprint_race_results(request, championship_id, weekend_id, event_id):
     return _render_race_results_page(
         request,
@@ -1021,6 +1028,7 @@ def sprint_race_results(request, championship_id, weekend_id, event_id):
 
 
 @login_required
+@championship_visible
 def regular_race_results(request, championship_id, weekend_id, event_id):
     return _render_race_results_page(
         request,

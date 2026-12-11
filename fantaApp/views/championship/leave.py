@@ -3,9 +3,11 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
 from fantaApp.views import dashboard
+from fantaApp.views.championship.access import championship_visible
 
 
 @login_required
+@championship_visible
 def leave(request, championship_id):
     """Disiscrizione dal campionato (#160): pagina in GET, azione in POST.
 

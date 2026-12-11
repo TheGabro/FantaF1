@@ -15,9 +15,11 @@ from fantaApp.models import (
 )
 from fantaApp.services import enrollment, helper, join_requests
 from fantaApp.views import dashboard
+from fantaApp.views.championship.access import championship_visible
 
 
 @login_required
+@championship_visible
 def players(request, championship_id):
     """Manage → Players (#70): enrolled players grouped by league, managers only."""
     championship, _, context = dashboard._section_context(
@@ -92,6 +94,7 @@ def _next_weekend_board(championship, open_weekends):
 
 
 @login_required
+@championship_visible
 @require_POST
 def promote_manager(request, championship_id, player_id):
     """Make a player of this championship a manager. All managers are peers."""
@@ -121,6 +124,7 @@ def promote_manager(request, championship_id, player_id):
 
 
 @login_required
+@championship_visible
 @require_POST
 def demote_manager(request, championship_id, player_id):
     """Take the manager role away from a player. The last manager cannot leave."""
@@ -180,6 +184,7 @@ def _decide_join_request(request, championship_id, request_id, decide):
 
 
 @login_required
+@championship_visible
 @require_POST
 def accept_join_request(request, championship_id, request_id):
     """Accept a join request, enrolling the player in the league the manager picked."""
@@ -196,6 +201,7 @@ def accept_join_request(request, championship_id, request_id):
 
 
 @login_required
+@championship_visible
 @require_POST
 def reject_join_request(request, championship_id, request_id):
     """Reject a join request; the user can send a new one later."""

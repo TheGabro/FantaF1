@@ -28,6 +28,7 @@ from .weekend import _base_context, _breadcrumb, _origin_query
 from .all_choices.links import results_session_bar
 from .dashboard import _weekend_sessions
 from .weekend_teams import use_weekend_teams
+from .championship.access import championship_visible
 
 # Slot della qualifica dei weekend sprint, con i nomi della pagina di scelta.
 MULTI_SLOTS = (
@@ -149,6 +150,7 @@ def _multi_pick(player, qualifying, results):
 
 
 @login_required
+@championship_visible
 def race_qualifying_results(request, championship_id, weekend_id, event_id):
     champ, weekend, player = _base_context(request, championship_id, weekend_id)
     qualifying = get_object_or_404(
