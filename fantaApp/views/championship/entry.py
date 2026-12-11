@@ -4,9 +4,11 @@ from fantaApp.models import ChampionshipPlayer
 from fantaApp.services import helper
 from fantaApp.views import dashboard
 from fantaApp.views.championship import manage
+from fantaApp.views.championship.access import championship_visible
 
 
 @login_required
+@championship_visible
 def entry(request, championship_id):
     """Ingresso del campionato (#155): si entra per giocare o per gestire.
 

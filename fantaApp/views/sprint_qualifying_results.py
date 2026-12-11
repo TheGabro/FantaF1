@@ -22,6 +22,7 @@ from .dashboard import _CHOICE_SLOT_LABELS, _weekend_sessions
 from .qualifying_results import _lap_time, _sort_by_grid
 from .weekend import _base_context, _breadcrumb, _origin_query
 from .weekend_teams import use_weekend_teams
+from .championship.access import championship_visible
 
 # Slot in ordine di cascata, col livello del servizio che li supera tutti fino
 # a lì: con sq2_hit sono indovinati SQ1 e SQ2.
@@ -82,6 +83,7 @@ def _shootout_pick(player, qualifying):
 
 
 @login_required
+@championship_visible
 def sprint_qualifying_results(request, championship_id, weekend_id, event_id):
     champ, weekend, player = _base_context(request, championship_id, weekend_id)
     qualifying = get_object_or_404(

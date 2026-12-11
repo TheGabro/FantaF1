@@ -23,6 +23,7 @@ from ...services import bonuses
 from ..qualifying_results import _level_ticks
 from ..weekend_teams import use_weekend_teams
 from ._common import PLAYER_SORTS, page_access, page_context, sort_headers, sort_rows
+from ..championship.access import championship_visible
 
 REGULAR_SORTS = {
     **PLAYER_SORTS,
@@ -39,6 +40,7 @@ MULTI_SORTS = {
 
 
 @login_required
+@championship_visible
 def race_qualifying_all_choices(request, championship_id, weekend_id, event_id):
     champ, weekend, player, denied = page_access(request, championship_id, weekend_id)
     if denied:

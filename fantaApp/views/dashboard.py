@@ -29,6 +29,7 @@ from ..services import standings
 from .all_choices.links import weekend_page_links
 from .invites import build_invite_url
 from .weekend_teams import use_weekend_teams, weekend_teams
+from .championship.access import championship_visible
 
 
 @login_required
@@ -554,6 +555,7 @@ def _season_standings_legend(total_races, remaining_races):
 
 
 @login_required
+@championship_visible
 def championship_general_standings(request, championship_id):
     """Classifica generale: tutti i giocatori del campionato, tutte le leghe."""
     championship, current_championship_player, context = _section_context(
@@ -579,6 +581,7 @@ def championship_general_standings(request, championship_id):
 
 
 @login_required
+@championship_visible
 def championship_league_standings(request, championship_id):
     """Classifica della sola lega in cui gioca l'utente."""
     championship, current_championship_player, context = _section_context(
@@ -639,6 +642,7 @@ def _qualifying_points_by_player(championship):
 
 
 @login_required
+@championship_visible
 def championship_qualifying_standings(request, championship_id):
     """Minigioco qualifiche: somma dei punti ottenuti nelle qualifiche del sabato."""
     championship, current_championship_player, context = _section_context(
@@ -731,6 +735,7 @@ def championship_qualifying_standings(request, championship_id):
 
 # ── Classifica campionato sprint ───────────────────────────────────────────────
 @login_required
+@championship_visible
 def championship_sprint_standings(request, championship_id):
     """Minigioco sprint: punti delle sole gare sprint, shootout incluso."""
     championship, current_championship_player, context = _section_context(
@@ -844,6 +849,7 @@ def championship_sprint_standings(request, championship_id):
 
 
 @login_required
+@championship_visible
 def championship_info(request, championship_id):
     """Sezione info: leghe del campionato e manager che lo gestiscono. Il
     regolamento sta nella pagina pubblica del gioco (#81, #230)."""
@@ -878,6 +884,7 @@ def championship_info(request, championship_id):
 
 
 @login_required
+@championship_visible
 def championship_calendar(request, championship_id):
     """Sezione calendario: tutti i weekend della stagione del campionato."""
     championship, _, context = _section_context(request, championship_id, "calendar")
@@ -1062,6 +1069,7 @@ def _open_weekends(championship, player):
 
 
 @login_required
+@championship_visible
 def championship_next_weekend(request, championship_id):
     """
     Gioca → Prossimo weekend: il prossimo weekend da giocare, in evidenza, e in
@@ -1157,6 +1165,7 @@ def _players_with_choice(championship, sessions):
 
 
 @login_required
+@championship_visible
 def championship_my_choices(request, championship_id):
     """Sezione riepilogo: scelte effettuate e punti ottenuti, weekend per weekend."""
     championship, current_championship_player, context = _section_context(
