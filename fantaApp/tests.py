@@ -5268,6 +5268,48 @@ class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
         self.assertContains(response, f'href="{self.sprint_results_url}"')
 
 
+@override_settings(STORAGES=TEST_STORAGES)
+class SprintQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
+    """#188: dopo il via la scelta delle Qualifiche Sprint porta ai risultati."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        c, w, q = self.championship.id, self.sprint_weekend.id, self.sprint_qualifying.id
+        self.url = reverse("sprint_race_qualifying_choice", args=[c, w, q])
+        self.results_url = reverse("sprint_race_qualifying_results", args=[c, w, q])
+
+    def _start(self):
+        self.sprint_weekend.sprint_qualifying_start = timezone.now() - timedelta(
+            minutes=5
+        )
+        self.sprint_weekend.save()
+
+    def test_before_the_start_the_choice_opens(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="driver_sq1"')
+
+    def test_after_the_start_goes_to_the_results(self):
+        self._start()
+
+        response = self.client.get(f"{self.url}?from=play")
+
+        self.assertRedirects(
+            response, f"{self.results_url}?from=play", fetch_redirect_response=False
+        )
+
+    def test_a_post_after_the_start_saves_nothing(self):
+        self._start()
+        driver = Driver.objects.get(api_id="drv-smoke-1")
+
+        response = self.client.post(self.url, {"driver_sq1": driver.id})
+
+        self.assertRedirects(response, self.results_url, fetch_redirect_response=False)
+        self.assertFalse(PlayerSprintQualifyingChoice.objects.exists())
+
+
 class ResultsButtonTests(WeekendPagesFixture, TestCase):
     """#353: una sola funzione costruisce il pulsante verso i risultati di una
     sessione del weekend, gara o qualifica (#198, #199, #200)."""
