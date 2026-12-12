@@ -292,8 +292,10 @@
      larghezze del badge (w-9, w-10…), proporzioni 4:3 delle bandiere. */
   .flag { @apply inline-block h-auto shrink-0 rounded-md border border-line object-cover; aspect-ratio: 4 / 3; }
 
-  /* Riga pilota selezionata nelle pagine di scelta */
-  .row-selected { @apply bg-accent-soft/50; }
+  /* Nelle tabelle niente testo rosso per evidenziare (#361): la riga della
+     propria scelta o del proprio username ha un'ombreggiatura rossa leggera.
+     Al 70% verde, arancio e grigio restano ≥4.5:1 anche sul bianco sporco. */
+  .row-selected { @apply bg-accent-soft/70; }
 
   /* Tab di navigazione fra le sezioni della dashboard campionato.
      Barra su fondo surface-2, tab attiva a pillola accent: stesso trattamento
@@ -353,7 +355,7 @@
   .table-stats thead tr:last-child th { @apply pt-1 pb-2 border-b border-line; }
   .table-stats td { @apply px-3 py-3 border-b border-line; }
   .table-stats tbody tr:nth-child(even) { @apply bg-surface-2/50; }
-  .table-stats tbody tr.row-me { @apply bg-accent-soft; }
+  .table-stats tbody tr.row-me { @apply bg-accent-soft/70; }
   .table-stats tbody tr:last-child td { @apply border-b-0; }
   .table-stats .num { @apply text-right font-bold tabular-nums whitespace-nowrap; }
   .table-stats .num-soft { @apply text-right tabular-nums whitespace-nowrap text-muted; }
