@@ -11,16 +11,16 @@ e punti della gara.
     <table class="table-clean min-w-[560px]">
       <thead>
         <tr>
-          <th><a href="{{ headers.name.url }}" class="hover:text-accent{% if headers.name.active %} text-accent{% endif %}">Giocatore {{ headers.name.arrow }}</a></th>
-          <th><a href="{{ headers.league.url }}" class="hover:text-accent{% if headers.league.active %} text-accent{% endif %}">Lega {{ headers.league.arrow }}</a></th>
+          <th><a href="{{ headers.name.url }}" class="hover:text-accent{% if headers.name.active %} text-ink{% endif %}">Giocatore {{ headers.name.arrow }}</a></th>
+          <th><a href="{{ headers.league.url }}" class="hover:text-accent{% if headers.league.active %} text-ink{% endif %}">Lega {{ headers.league.arrow }}</a></th>
           <th>{% if is_sprint %}Pilota{% else %}Piloti{% endif %}</th>
-          <th class="!text-right"><a href="{{ headers.spent.url }}" class="hover:text-accent{% if headers.spent.active %} text-accent{% endif %}">FM spesi {{ headers.spent.arrow }}</a></th>
+          <th class="!text-right"><a href="{{ headers.spent.url }}" class="hover:text-accent{% if headers.spent.active %} text-ink{% endif %}">FM spesi {{ headers.spent.arrow }}</a></th>
           {% if is_sprint %}
-            <th class="!text-right"><a href="{{ headers.points.url }}" class="hover:text-accent{% if headers.points.active %} text-accent{% endif %}">Punti F1 {{ headers.points.arrow }}</a></th>
+            <th class="!text-right"><a href="{{ headers.points.url }}" class="hover:text-accent{% if headers.points.active %} text-ink{% endif %}">Punti F1 {{ headers.points.arrow }}</a></th>
           {% else %}
             <th class="!text-right">Punti F1</th>
             <th class="!text-right">Molt.</th>
-            <th class="!text-right"><a href="{{ headers.points.url }}" class="hover:text-accent{% if headers.points.active %} text-accent{% endif %}">Totale {{ headers.points.arrow }}</a></th>
+            <th class="!text-right"><a href="{{ headers.points.url }}" class="hover:text-accent{% if headers.points.active %} text-ink{% endif %}">Totale {{ headers.points.arrow }}</a></th>
           {% endif %}
         </tr>
       </thead>

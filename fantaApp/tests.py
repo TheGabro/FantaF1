@@ -7180,6 +7180,66 @@ class AllChoicesSessionBarTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class SecondaryElementsColourTests(WeekendPagesFixture, TestCase):
+    """#361: il rosso del tema resta a navigazione, marchio, errori e avvisi; link
+    secondari, colonna ordinata e numeri informativi prendono il colore del testo.
+    «Spendibili ora» resta verde anche a zero, per chi non può più scegliere."""
+
+    SECONDARY_LINK = 'class="underline underline-offset-2 hover:text-accent"'
+
+    def setUp(self):
+        super().setUp()
+        self.player = ChampionshipPlayer.objects.get(user=self.user)
+
+    def test_spendable_now_stays_green_at_zero_for_who_cannot_choose(self):
+        other_race = Race.objects.get(weekend=self.sprint_weekend, type="regular")
+        self.player.available_credit = -20
+        self.player.last_outbrake_race = other_race
+        self.player.save(update_fields=["available_credit", "last_outbrake_race"])
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("championship_next_weekend", args=[self.championship.id])
+        )
+
+        self.assertContains(response, "Non puoi più scegliere le gare")
+        self.assertContains(response, '<p class="stat-value text-ok">0</p>')
+
+    def test_text_links_are_underlined_not_red(self):
+        for name in ("game_faq", "terms", "privacy"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, self.SECONDARY_LINK)
+                # Il logo «Fanta F1» resta rosso: niente link rossi
+                self.assertNotRegex(
+                    response.content.decode(), r'<a [^>]*class="text-accent"'
+                )
+
+    def test_login_and_register_cross_links(self):
+        response = self.client.get(reverse("login"))
+        self.assertContains(
+            response,
+            'class="font-semibold underline underline-offset-2 hover:text-accent">'
+            "Registrati</a>",
+        )
+        self.assertNotContains(response, "text-accent hover:underline")
+
+    def test_the_sorted_column_is_not_red(self):
+        self.regular_weekend.race_start = timezone.now() - timedelta(hours=1)
+        self.regular_weekend.save()
+        self.client.force_login(self.user)
+        url = reverse(
+            "regular_race_all_choices",
+            args=[self.championship.id, self.regular_weekend.id, self.regular_race.id],
+        )
+
+        response = self.client.get(f"{url}?sort=name")
+
+        self.assertContains(response, 'class="hover:text-accent text-ink"')
+        self.assertNotContains(response, 'class="hover:text-accent text-accent"')
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#285, #360: in Prossimo weekend «Hanno scelto X/Y» è testo; ogni sessione
     ha un solo pulsante «Scelte di tutti» sulla destra, prima e dopo il via

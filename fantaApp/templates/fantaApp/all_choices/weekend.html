@@ -31,11 +31,11 @@ quanti hanno scelto, sessione per sessione.
     <table class="table-clean min-w-[560px]">
       <thead>
         <tr>
-          <th><a href="{{ headers.name.url }}" class="hover:text-accent{% if headers.name.active %} text-accent{% endif %}">Giocatore {{ headers.name.arrow }}</a></th>
-          <th><a href="{{ headers.league.url }}" class="hover:text-accent{% if headers.league.active %} text-accent{% endif %}">Lega {{ headers.league.arrow }}</a></th>
-          <th class="!text-right"><a href="{{ headers.spent.url }}" class="hover:text-accent{% if headers.spent.active %} text-accent{% endif %}">FM spesi {{ headers.spent.arrow }}</a></th>
-          <th class="!text-right"><a href="{{ headers.points.url }}" class="hover:text-accent{% if headers.points.active %} text-accent{% endif %}">Punti {{ headers.points.arrow }}</a></th>
-          <th class="!text-right"><a href="{{ headers.qualifying_points.url }}" class="hover:text-accent{% if headers.qualifying_points.active %} text-accent{% endif %}">Punti qualifica {{ headers.qualifying_points.arrow }}</a></th>
+          <th><a href="{{ headers.name.url }}" class="hover:text-accent{% if headers.name.active %} text-ink{% endif %}">Giocatore {{ headers.name.arrow }}</a></th>
+          <th><a href="{{ headers.league.url }}" class="hover:text-accent{% if headers.league.active %} text-ink{% endif %}">Lega {{ headers.league.arrow }}</a></th>
+          <th class="!text-right"><a href="{{ headers.spent.url }}" class="hover:text-accent{% if headers.spent.active %} text-ink{% endif %}">FM spesi {{ headers.spent.arrow }}</a></th>
+          <th class="!text-right"><a href="{{ headers.points.url }}" class="hover:text-accent{% if headers.points.active %} text-ink{% endif %}">Punti {{ headers.points.arrow }}</a></th>
+          <th class="!text-right"><a href="{{ headers.qualifying_points.url }}" class="hover:text-accent{% if headers.qualifying_points.active %} text-ink{% endif %}">Punti qualifica {{ headers.qualifying_points.arrow }}</a></th>
         </tr>
       </thead>
       {% for row in rows %}
@@ -61,7 +61,7 @@ quanti hanno scelto, sessione per sessione.
                   <li class="rounded-lg border border-line px-3 py-2">
                     {# Il nome porta alle scelte di tutti della sessione, come la barra (#282) #}
                     {% if s.url %}
-                      <a href="{{ s.url }}" class="label block text-accent underline-offset-2 hover:underline">{{ s.label }}</a>
+                      <a href="{{ s.url }}" class="label block underline underline-offset-2 hover:text-ink">{{ s.label }}</a>
                     {% else %}
                       <p class="label">{{ s.label }}</p>
                     {% endif %}

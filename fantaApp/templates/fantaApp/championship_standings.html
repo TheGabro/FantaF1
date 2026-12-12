@@ -42,7 +42,7 @@
       <tbody>
         {% for row in standings_rows %}
           <tr {% if current_championship_player and row.player.id == current_championship_player.id %}class="row-me"{% endif %}>
-            <td class="text-center text-lg font-black {% if forloop.counter == 1 %}text-accent{% endif %}">{{ forloop.counter }}</td>
+            <td class="text-center text-lg font-black">{{ forloop.counter }}</td>
             <td class="whitespace-nowrap font-semibold">
               {{ row.player.player_name }}
               {% if current_championship_player and row.player.id == current_championship_player.id %}<span class="badge-accent ml-2">Tu</span>{% endif %}
