@@ -5477,6 +5477,73 @@ class SaturdayQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class SaturdayQualifyingRewardsTests(WeekendPagesFixture, TestCase):
+    """#379: nella scelta della qualifica del sabato, accanto alla griglia, i premi
+    di ogni posizione presi dal regolamento, le scelte già usate per scuderia e
+    cosa succede se non si sceglie."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        self.url = reverse(
+            "race_qualifying_choice",
+            args=[
+                self.championship.id,
+                self.regular_weekend.id,
+                self.regular_qualifying.id,
+            ],
+        )
+
+    def test_rewards_table_follows_the_rulebook(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "<details data-open-wide>")
+        self.assertContains(response, "Quanto vale ogni posizione")
+        for rule in weekend_views.rulebook()["regular_qualifying"]:
+            with self.subTest(position=rule["position"]):
+                self.assertContains(
+                    response, f'<td class="font-semibold">P{rule["position"]}</td>'
+                )
+        best_discount = -min(
+            rule["credit_change"]
+            for rule in rules.REGULAR_QUALIFYING_BONUS_BY_POSITION.values()
+        )
+        self.assertContains(response, f"−{best_discount}</td>")
+        self.assertNotContains(response, "pronostica il pilota")
+
+    def test_rewards_table_is_on_the_right_and_scrolls_on_short_screens(self):
+        html = self.client.get(self.url).content.decode()
+
+        # Same structure as the Grand Prix choice: grid first, table after it
+        self.assertLess(
+            html.index('<div class="lg:col-span-2">'),
+            html.index('<aside class="card lg:sticky lg:top-20">'),
+        )
+        self.assertIn("lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto", html)
+        self.assertIn('<thead class="sticky top-0">', html)
+
+    def test_missed_choice_is_explained(self):
+        response = self.client.get(self.url)
+
+        book = weekend_views.rulebook()
+        last = book["qualifying_last"]
+        self.assertContains(response, f"malus di {last['credit_change']} fantamilioni")
+        self.assertContains(response, f"dalla {book['qualifying_burn_from']}ª volta")
+
+    def test_team_picks_count_this_weekend_too(self):
+        limit = rules.REGULAR_QUALIFYING_MAX_PICKS_PER_TEAM
+        self.assertContains(self.client.get(self.url), f"0 di {limit} usate")
+
+        PlayerQualifyingChoice.objects.create(
+            player=ChampionshipPlayer.objects.get(user=self.user),
+            qualifying=self.regular_qualifying,
+            driver=Driver.objects.get(api_id="drv-smoke-1"),
+        )
+
+        self.assertContains(self.client.get(self.url), f"1 di {limit} usate")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
     """#187: dopo il via la qualifica a slot dei weekend sprint porta ai risultati;
     #200: pulsanti «Risultati Qualifiche Sprint» e «Risultati Sprint», le due
@@ -7180,6 +7247,106 @@ class AllChoicesSessionBarTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class SecondaryElementsColourTests(WeekendPagesFixture, TestCase):
+    """#361: il rosso del tema resta a navigazione, marchio, errori e avvisi; link
+    secondari, colonna ordinata e numeri informativi prendono il colore del testo.
+    «Spendibili ora» resta verde anche a zero, per chi non può più scegliere."""
+
+    SECONDARY_LINK = 'class="underline underline-offset-2 hover:text-accent"'
+
+    def setUp(self):
+        super().setUp()
+        self.player = ChampionshipPlayer.objects.get(user=self.user)
+
+    def test_spendable_now_stays_green_at_zero_for_who_cannot_choose(self):
+        other_race = Race.objects.get(weekend=self.sprint_weekend, type="regular")
+        self.player.available_credit = -20
+        self.player.last_outbrake_race = other_race
+        self.player.save(update_fields=["available_credit", "last_outbrake_race"])
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("championship_next_weekend", args=[self.championship.id])
+        )
+
+        self.assertContains(response, "Non puoi più scegliere le gare")
+        self.assertContains(response, '<p class="stat-value text-ok">0</p>')
+
+    def test_text_links_are_underlined_not_red(self):
+        for name in ("game_faq", "terms", "privacy"):
+            with self.subTest(page=name):
+                response = self.client.get(reverse(name))
+                self.assertContains(response, self.SECONDARY_LINK)
+                # Il logo «Fanta F1» resta rosso: niente link rossi
+                self.assertNotRegex(
+                    response.content.decode(), r'<a [^>]*class="text-accent"'
+                )
+
+    def test_login_and_register_cross_links(self):
+        response = self.client.get(reverse("login"))
+        self.assertContains(
+            response,
+            'class="font-semibold underline underline-offset-2 hover:text-accent">'
+            "Registrati</a>",
+        )
+        self.assertNotContains(response, "text-accent hover:underline")
+
+    def test_the_sorted_column_is_not_red(self):
+        self.regular_weekend.race_start = timezone.now() - timedelta(hours=1)
+        self.regular_weekend.save()
+        self.client.force_login(self.user)
+        url = reverse(
+            "regular_race_all_choices",
+            args=[self.championship.id, self.regular_weekend.id, self.regular_race.id],
+        )
+
+        response = self.client.get(f"{url}?sort=name")
+
+        self.assertContains(response, 'class="hover:text-accent text-ink"')
+        self.assertNotContains(response, 'class="hover:text-accent text-accent"')
+
+    def test_tables_shade_the_picked_driver_row_instead_of_red_text(self):
+        team = SimpleNamespace(short_name="Ferrari")
+        results = [
+            SimpleNamespace(
+                driver_id=driver_id,
+                driver=SimpleNamespace(first_name="Nome", last_name=name, team=team),
+                position=position,
+                position_delta=0,
+                starting_grid=position,
+                points=points,
+            )
+            for driver_id, name, position, points in (
+                (1, "Primo", 1, 25),
+                (2, "Scelto", 2, 18),
+            )
+        ]
+
+        html = render_to_string(
+            "fantaApp/_race_classification.html",
+            {"results": results, "selected_driver_ids": [2]},
+        )
+
+        # P1 in the normal text colour, the picked driver on a shaded row
+        self.assertNotIn("bg-accent-strong", html)
+        self.assertIn('<tr class="row-selected">', html)
+        self.assertEqual(html.count("row-selected"), 1)
+        self.assertNotIn("text-accent", html)
+        self.assertIn('<span class="badge-muted ml-1">Tuo</span>', html)
+
+    def test_standings_shade_the_own_row(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("championship_league_standings", args=[self.championship.id])
+        )
+
+        self.assertContains(response, 'class="row-me"', count=1)
+        self.assertContains(response, '<span class="badge-muted ml-2">Tu</span>')
+        self.assertNotContains(response, "badge-accent ml-2")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
     """#285, #360: in Prossimo weekend «Hanno scelto X/Y» è testo; ogni sessione
     ha un solo pulsante «Scelte di tutti» sulla destra, prima e dopo il via
@@ -8422,13 +8589,25 @@ class SiteIconsTests(TestCase):
         html = self.client.get(reverse("home")).content.decode()
 
         self.assertIn(
-            '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"',
+            '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb"',
             html,
         )
         self.assertIn(
             '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1b21"',
             html,
         )
+
+    def test_light_theme_has_no_bright_white_surfaces(self):
+        """#362: cards and the top menu on an off-white with a light shadow."""
+        html = self.client.get(reverse("home")).content.decode()
+        with open(finders.find("fantaApp/css/main.css"), encoding="utf-8") as f:
+            css = f.read()
+
+        self.assertIn('<header class="site-header ', html)
+        self.assertIn("--bg-surface:#f9fafb", css)
+        self.assertNotIn("--bg-surface:#fff", css)
+        self.assertIn(".site-header{box-shadow:var(--shadow-surface)}", css)
+        self.assertIn("box-shadow:var(--shadow-surface)", css.split(".card,")[1][:200])
 
     def test_icons_have_the_expected_sizes(self):
         self.assertEqual(
