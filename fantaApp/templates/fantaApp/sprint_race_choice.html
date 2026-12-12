@@ -21,11 +21,6 @@
       <span class="btn-secondary !px-3 !py-1.5 text-sm" aria-disabled="true" title="Risultati delle Qualifiche Sprint non ancora pubblicati">Risultati Qualifiche Sprint</span>
     {% endif %}
   </div>
-  <div class="flex flex-wrap items-center gap-2">
-    {# #341: the real balance, without the last outbrake margin #}
-    <span class="badge-muted">Fantamilioni disponibili: <strong class="ml-1">{{ balance }}</strong></span>
-    {% if reserved_credit %}<span class="badge-warn">{{ reserved_credit }} FM prenotati su altre Sprint future</span>{% endif %}
-  </div>
 </div>
 
 <p class="mb-5 text-muted">
@@ -58,11 +53,22 @@
 
     <div id="selected-drivers-list" class="mb-4 grid gap-2"></div>
 
+    {# #355: from the credit available to what is left after the choice #}
     <dl class="space-y-1.5 border-t border-line pt-3">
-      {% if sprint_qualifying_bonus.credit_discount %}
-        <div class="flex justify-between"><dt class="text-muted">Sconto Qualifiche Sprint</dt><dd class="font-bold text-ok">−{{ sprint_qualifying_bonus.credit_discount }} FM</dd></div>
-      {% endif %}
-      <div class="flex justify-between text-base"><dt class="font-bold">Costo totale</dt><dd class="font-black"><span id="selected-total-cost">0</span> FM</dd></div>
+      {# #341: the real balance, without the last outbrake margin #}
+      <div class="flex flex-wrap justify-between gap-x-4">
+        <dt class="text-muted">Fantamilioni disponibili</dt>
+        <dd class="font-bold">{{ balance }} FM</dd>
+        {% if reserved_credit %}<dd class="note w-full">Già tolti i {{ reserved_credit }} FM prenotati su gare future.</dd>{% endif %}
+      </div>
+      <div class="flex justify-between"><dt class="text-muted">Costo del pilota</dt><dd class="font-bold"><span id="selected-drivers-cost">0</span> FM</dd></div>
+      <div class="flex justify-between"><dt class="text-muted">Sconto Qualifiche Sprint</dt><dd class="font-bold {% if sprint_qualifying_bonus.credit_discount %}text-ok{% endif %}">{% if sprint_qualifying_bonus.credit_discount %}−{{ sprint_qualifying_bonus.credit_discount }} FM{% else %}—{% endif %}</dd></div>
+      <div class="flex justify-between text-base"><dt class="font-bold">Totale speso</dt><dd class="font-black"><span id="selected-total-cost">0</span> FM</dd></div>
+      <div class="flex flex-wrap justify-between gap-x-4 border-t border-line pt-2">
+        <dt class="font-bold">Rimanenti dopo la scelta</dt>
+        <dd class="font-black"><span id="selected-remaining-credit">{{ balance }}</span> FM</dd>
+        <dd class="note w-full {% if existing_choices.0.credit_applied %}font-semibold text-ok{% endif %}">{% if existing_choices.0.credit_applied %}✓ Fantamilioni già scalati.{% else %}I fantamilioni si scalano alla partenza.{% endif %}</dd>
+      </div>
     </dl>
 
     <div id="selected-drivers-inputs">
@@ -70,12 +76,6 @@
         <input type="hidden" name="drivers" value="{{ choice.driver_id }}" />
       {% endfor %}
     </div>
-
-    {% if existing_choices %}
-      <p class="mt-3 text-sm {% if existing_choices.0.credit_applied %}font-semibold text-ok{% else %}text-muted{% endif %}">
-        {% if existing_choices.0.credit_applied %}✓ Fantamilioni già scalati.{% else %}Fantamilioni non ancora scalati: verranno addebitati alla partenza.{% endif %}
-      </p>
-    {% endif %}
 
     {# #341: shown by race-choice.js when the total goes over the balance, within the limit #}
     <p id="last-outbrake-note" class="note mt-3" hidden>

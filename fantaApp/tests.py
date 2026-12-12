@@ -5028,8 +5028,8 @@ class SprintChoiceAccessTests(WeekendPagesFixture, TestCase):
         response = self.client.get(self.url)
 
         self.assertContains(response, 'data-balance="12"')
-        # The badge shows the real balance, not the margin of the last outbrake
-        self.assertContains(response, 'Fantamilioni disponibili: <strong class="ml-1">12</strong>')
+        # The summary shows the real balance, not the margin of the last outbrake
+        self.assertContains(response, '<dd class="font-bold">12 FM</dd>')
         self.assertContains(response, 'data-last-outbrake-available="true"')
         self.assertContains(response, 'data-confirm-skip="true"')
         self.assertContains(response, 'id="confirm-dialog"')
@@ -5139,6 +5139,90 @@ class SprintStartingGridTests(WeekendPagesFixture, TestCase):
         self.assertTrue(expensive)
         self.assertTrue(all(o["over_budget"] for o in expensive))
         self.assertContains(response, "fuori budget")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class RaceChoiceSummaryTests(WeekendPagesFixture, TestCase):
+    """#355: il riquadro delle scelte di GP e Sprint va dai fantamilioni
+    disponibili ai rimanenti, senza il badge accanto al titolo. #359: la riga
+    dello sconto pupillo parte nascosta, la mostra race-choice.js."""
+
+    GP_ROWS = [
+        "Fantamilioni disponibili",
+        "Costo dei 2 piloti",
+        "Sconto qualifica",
+        "Sconto pupillo",
+        "Totale speso",
+        "Rimanenti dopo la scelta",
+    ]
+    SPRINT_ROWS = [
+        "Fantamilioni disponibili",
+        "Costo del pilota",
+        "Sconto Qualifiche Sprint",
+        "Totale speso",
+        "Rimanenti dopo la scelta",
+    ]
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        c = self.championship.id
+        self.player = ChampionshipPlayer.objects.get(user=self.user)
+        self.player.available_credit = 80
+        self.player.save(update_fields=["available_credit"])
+        self.gp_url = reverse(
+            "regular_race_choice",
+            args=[c, self.regular_weekend.id, self.regular_race.id],
+        )
+        self.sprint_url = reverse(
+            "sprint_race_choice", args=[c, self.sprint_weekend.id, self.sprint_race.id]
+        )
+
+    def _summary(self, url):
+        html = self.client.get(url).content.decode()
+        return html[html.index('id="selected-drivers-list"') :]
+
+    def test_rows_follow_the_agreed_order(self):
+        for url, rows in (
+            (self.gp_url, self.GP_ROWS),
+            (self.sprint_url, self.SPRINT_ROWS),
+        ):
+            with self.subTest(url=url):
+                summary = self._summary(url)
+                positions = [summary.index(row) for row in rows]
+                self.assertEqual(positions, sorted(positions))
+                self.assertIn('<dd class="font-bold">80 FM</dd>', summary)
+                self.assertIn(
+                    '<span id="selected-remaining-credit">80</span> FM', summary
+                )
+                self.assertIn("I fantamilioni si scalano alla partenza.", summary)
+
+    def test_the_balance_badge_left_the_title(self):
+        for url in (self.gp_url, self.sprint_url):
+            with self.subTest(url=url):
+                self.assertNotContains(
+                    self.client.get(url), "Fantamilioni disponibili:"
+                )
+
+    def test_reserved_credit_is_explained_under_the_balance(self):
+        other_race = Race.objects.get(weekend=self.sprint_weekend, type="regular")
+        PlayerRaceChoice.objects.create(
+            player=self.player,
+            race=other_race,
+            driver=Driver.objects.get(api_id="drv-smoke-1"),
+            spent_amount=15,
+        )
+
+        summary = self._summary(self.gp_url)
+
+        self.assertIn('<dd class="font-bold">65 FM</dd>', summary)
+        self.assertIn("Già tolti i 15 FM prenotati su gare future.", summary)
+
+    def test_the_pupillo_discount_row_starts_hidden(self):
+        self.assertContains(
+            self.client.get(self.gp_url),
+            '<div id="selected-pupillo-discount-row" class="flex justify-between" hidden>',
+        )
 
 
 @override_settings(STORAGES=TEST_STORAGES)
