@@ -7181,9 +7181,10 @@ class AllChoicesSessionBarTests(WeekendPagesFixture, TestCase):
 
 @override_settings(STORAGES=TEST_STORAGES)
 class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
-    """#285: in Prossimo weekend «Hanno scelto X/Y» porta alle scelte di tutti
-    della sessione e, dal via, «Scelte di tutti» sta accanto a «Risultati», come
-    nella pagina del weekend. Solo giocatori e manager."""
+    """#285, #360: in Prossimo weekend «Hanno scelto X/Y» è testo e prima del via
+    gli sta accanto «Scelte di tutti», verso le scelte di tutti della sessione;
+    dal via il pulsante sta accanto a «Risultati», come nella pagina del
+    weekend. Solo giocatori e manager."""
 
     def setUp(self):
         super().setUp()
@@ -7196,15 +7197,32 @@ class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixtu
             "regular_race_all_choices", args=[c, w, self.regular_race.id]
         )
 
-    def test_the_count_leads_to_the_page_even_before_the_start(self):
+    def _button(self, page):
+        return (
+            f'<a href="{page}?from=play" class="btn-secondary !px-3 !py-1.5 text-sm">'
+            "Scelte di tutti</a>"
+        )
+
+    def test_before_the_start_a_button_next_to_the_count(self):
         # Prima del via quella pagina mostra quanti hanno scelto, lega per lega.
         self.client.force_login(self.user)
 
         response = self.client.get(self.url)
 
-        self.assertContains(response, f'<a href="{self.gp_page}?from=play"')
-        self.assertContains(response, f'<a href="{self.qualifying_page}?from=play"')
-        self.assertNotContains(response, "Scelte di tutti")
+        self.assertContains(response, self._button(self.gp_page), html=True)
+        self.assertContains(response, self._button(self.qualifying_page), html=True)
+        self.assertContains(response, "Scelte di tutti", count=2)
+
+    def test_the_count_is_plain_grey_text(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(self.url)
+
+        html = response.content.decode()
+        count = html[html.index("Hanno scelto:") - 200 : html.index("nel campionato")]
+        self.assertIn('<p class="note">', count)
+        self.assertNotIn("<a ", count)
+        self.assertNotIn("text-accent", count)
 
     def test_from_the_start_the_button_next_to_the_results(self):
         self.regular_weekend.qualifying_start = timezone.now() - timedelta(hours=1)
@@ -7219,7 +7237,10 @@ class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixtu
             "Scelte di tutti</a>",
             html=True,
         )
-        self.assertContains(response, "Scelte di tutti", count=1)
+        # Qualifica partita: un pulsante accanto a «Risultati»; GP ancora da
+        # correre: il suo accanto al conteggio
+        self.assertContains(response, "Scelte di tutti", count=2)
+        self.assertContains(response, self._button(self.gp_page), html=True)
 
     def test_the_sprint_qualifying_count_stays_plain(self):
         # Le Qualifiche Sprint avranno la loro pagina con #207. Weekend regular
@@ -7235,6 +7256,8 @@ class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixtu
         urls = {s["label"]: s["all_choices_url"] for s in sessions}
         self.assertIsNone(urls["Qualifiche Sprint"])
         self.assertTrue(urls["Sprint"])
+        # Un pulsante per Sprint, qualifica e GP, nessuno per le Qualifiche Sprint
+        self.assertContains(response, "Scelte di tutti", count=3)
 
     def test_managers_who_do_not_play_get_the_links(self):
         manager = get_user_model().objects.create_user(
@@ -7245,7 +7268,7 @@ class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixtu
 
         response = self.client.get(self.url)
 
-        self.assertContains(response, f'<a href="{self.gp_page}?from=play"')
+        self.assertContains(response, self._button(self.gp_page), html=True)
 
     def test_outsiders_get_no_links(self):
         self.client.force_login(self.outsider)

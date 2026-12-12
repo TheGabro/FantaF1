@@ -46,8 +46,9 @@
     di tutti» dal via (#285), spento se la griglia non c'è ancora o se il
     giocatore non può più scegliere le gare (#342), altrimenti
     «Scegli»/«Modifica». Sotto, quanti hanno già scelto nella propria lega e nel
-    campionato (#201): porta alle scelte di tutti della sessione, che prima del
-    via mostrano lo stesso conteggio lega per lega.
+    campionato (#201), come testo (#360): prima del via gli sta accanto
+    «Scelte di tutti», la pagina della sessione con lo stesso conteggio lega per
+    lega.
     {% endcomment %}
     <ul class="divide-y divide-line">
       {% for s in next_weekend.all_sessions %}
@@ -65,15 +66,19 @@
                 <p class="note mt-1">Non puoi più scegliere le gare: {{ s.locked_reason }}. Le qualifiche puoi ancora sceglierle.</p>
               {% endif %}
               {% if choice_counts.total %}
-                <p class="note mt-1">
-                  {% if s.all_choices_url %}<a href="{{ s.all_choices_url }}" class="text-accent underline-offset-2 hover:underline">{% endif %}
-                  Hanno scelto:
-                  {% if choice_counts.league_size %}
-                    <strong{% if not s.all_choices_url %} class="text-ink"{% endif %}>{{ s.chosen_league }}/{{ choice_counts.league_size }}</strong> nella tua lega ·
+                {# #360: il conteggio è testo; prima del via «Scelte di tutti» gli sta accanto, dal via accanto a «Risultati» #}
+                <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <p class="note">
+                    Hanno scelto:
+                    {% if choice_counts.league_size %}
+                      <strong>{{ s.chosen_league }}/{{ choice_counts.league_size }}</strong> nella tua lega ·
+                    {% endif %}
+                    {{ s.chosen_total }}/{{ choice_counts.total }} nel campionato
+                  </p>
+                  {% if s.all_choices_url and not s.has_started %}
+                    <a href="{{ s.all_choices_url }}" class="btn-secondary !px-3 !py-1.5 text-sm">Scelte di tutti</a>
                   {% endif %}
-                  {{ s.chosen_total }}/{{ choice_counts.total }} nel campionato
-                  {% if s.all_choices_url %}</a>{% endif %}
-                </p>
+                </div>
                 {% if choice_counts.league_size %}
                   <span class="mt-1 block h-1 w-full max-w-xs overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
                     <span class="block h-full rounded-full bg-ok" style="width: {% widthratio s.chosen_league choice_counts.league_size 100 %}%"></span>
