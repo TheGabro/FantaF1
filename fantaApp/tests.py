@@ -5544,7 +5544,7 @@ class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
         html = response.content.decode()
         self.assertLess(
             html.index("Risultati Qualifiche Sprint"),
-            html.index("Risultati Sprint<"),
+            html.index("Risultati Sprint ↗"),
         )
 
     def test_sprint_qualifying_results_button_is_greyed_out_without_results(self):
@@ -5556,6 +5556,78 @@ class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
         self.assertContains(response, 'aria-disabled="true"', count=1)
         # La Sprint ha i risultati: il suo pulsante resta attivo.
         self.assertContains(response, f'href="{self.sprint_results_url}"')
+
+
+@override_settings(STORAGES=TEST_STORAGES)
+class SprintWeekendQualifyingRewardsTests(WeekendPagesFixture, TestCase):
+    """#380: nella qualifica a slot ogni gruppo dice il suo premio (dal
+    regolamento) e quanti piloti sono scelti; le tendine sono obbligatorie e i
+    risultati delle sessioni già corse si aprono in una nuova scheda."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        self.url = reverse(
+            "race_qualifying_multi_choice",
+            args=[
+                self.championship.id,
+                self.sprint_weekend.id,
+                self.sprint_weekend_qualifying.id,
+            ],
+        )
+
+    def test_each_group_shows_its_reward_from_the_rulebook(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "I livelli sono a scaletta")
+        for rule in weekend_views.rulebook()["multichoice"]:
+            with self.subTest(level=rule["label"]):
+                self.assertContains(
+                    response,
+                    f"{rule['label']}: sconto di {rule['credit_discount']} FM sul GP"
+                    f" · {rule['qualifying_points']} punti qualifica",
+                )
+
+    def test_every_select_is_required(self):
+        response = self.client.get(self.url)
+
+        total = sum(rules.MULTI_CHOICE_SLOT_SIZES.values())
+        self.assertContains(response, "data-dedupe required", count=total)
+        self.assertContains(response, "fantaApp/js/slot-count.js")
+
+    def test_counters_start_from_the_saved_choices(self):
+        PlayerQualifyingMultiChoice.objects.create(
+            player=ChampionshipPlayer.objects.get(user=self.user),
+            qualifying=self.sprint_weekend_qualifying,
+            driver=Driver.objects.get(api_id="drv-smoke-1"),
+            selection_slot="q1_pass",
+        )
+
+        response = self.client.get(self.url)
+
+        size = rules.MULTI_CHOICE_SLOT_SIZES["q1_pass"]
+        self.assertContains(
+            response, f'<span data-slot-count="drivers_q1_pass">1</span>/{size}'
+        )
+        self.assertContains(
+            response, '<span data-slot-count="drivers_q3_top3">0</span>'
+        )
+
+    def test_results_open_in_a_new_tab(self):
+        response = self.client.get(self.url)
+
+        sq_url = reverse(
+            "sprint_race_qualifying_results",
+            args=[
+                self.championship.id,
+                self.sprint_weekend.id,
+                self.sprint_qualifying.id,
+            ],
+        )
+        self.assertContains(
+            response, f'<a href="{sq_url}" target="_blank" rel="noopener"'
+        )
+        self.assertContains(response, "Risultati Qualifiche Sprint ↗")
 
 
 @override_settings(STORAGES=TEST_STORAGES)
