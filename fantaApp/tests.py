@@ -7181,10 +7181,10 @@ class AllChoicesSessionBarTests(WeekendPagesFixture, TestCase):
 
 @override_settings(STORAGES=TEST_STORAGES)
 class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
-    """#285, #360: in Prossimo weekend «Hanno scelto X/Y» è testo e prima del via
-    gli sta accanto «Scelte di tutti», verso le scelte di tutti della sessione;
-    dal via il pulsante sta accanto a «Risultati», come nella pagina del
-    weekend. Solo giocatori e manager."""
+    """#285, #360: in Prossimo weekend «Hanno scelto X/Y» è testo; ogni sessione
+    ha un solo pulsante «Scelte di tutti» sulla destra, prima e dopo il via
+    (dal via accanto a «Risultati», come nella pagina del weekend). Solo
+    giocatori e manager."""
 
     def setUp(self):
         super().setUp()
@@ -7199,11 +7199,11 @@ class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixtu
 
     def _button(self, page):
         return (
-            f'<a href="{page}?from=play" class="btn-secondary !px-3 !py-1.5 text-sm">'
+            f'<a href="{page}?from=play" class="btn-secondary shrink-0">'
             "Scelte di tutti</a>"
         )
 
-    def test_before_the_start_a_button_next_to_the_count(self):
+    def test_before_the_start_the_same_button_on_the_right(self):
         # Prima del via quella pagina mostra quanti hanno scelto, lega per lega.
         self.client.force_login(self.user)
 
@@ -7220,7 +7220,7 @@ class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixtu
 
         html = response.content.decode()
         count = html[html.index("Hanno scelto:") - 200 : html.index("nel campionato")]
-        self.assertIn('<p class="note">', count)
+        self.assertIn('<p class="note mt-1">', count)
         self.assertNotIn("<a ", count)
         self.assertNotIn("text-accent", count)
 
@@ -7237,8 +7237,7 @@ class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixtu
             "Scelte di tutti</a>",
             html=True,
         )
-        # Qualifica partita: un pulsante accanto a «Risultati»; GP ancora da
-        # correre: il suo accanto al conteggio
+        # Un pulsante per sessione: la qualifica partita e il GP ancora da correre
         self.assertContains(response, "Scelte di tutti", count=2)
         self.assertContains(response, self._button(self.gp_page), html=True)
 
