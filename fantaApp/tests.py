@@ -5511,6 +5511,17 @@ class SaturdayQualifyingRewardsTests(WeekendPagesFixture, TestCase):
         self.assertContains(response, f"−{best_discount}</td>")
         self.assertNotContains(response, "pronostica il pilota")
 
+    def test_rewards_table_is_on_the_right_and_scrolls_on_short_screens(self):
+        html = self.client.get(self.url).content.decode()
+
+        # Same structure as the Grand Prix choice: grid first, table after it
+        self.assertLess(
+            html.index('<div class="lg:col-span-2">'),
+            html.index('<aside class="card lg:sticky lg:top-20">'),
+        )
+        self.assertIn("lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto", html)
+        self.assertIn('<thead class="sticky top-0">', html)
+
     def test_missed_choice_is_explained(self):
         response = self.client.get(self.url)
 

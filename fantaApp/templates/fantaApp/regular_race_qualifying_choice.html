@@ -54,16 +54,30 @@
 {% endif %}
 
 {% comment %}
-  #379: premi per posizione accanto alla griglia. Prima nel codice: sopra la
-  griglia su mobile (chiuso), a sinistra e fisso da lg in su, dove app.js lo apre.
+  #379: griglia a sinistra e premi per posizione a destra, fissi da lg in su come
+  il riepilogo nella scelta del GP. Su schermi bassi la tabella scorre al suo
+  interno, con l'intestazione ferma. Su mobile il riquadro viene dopo la griglia,
+  chiuso; da lg in su app.js lo apre.
 {% endcomment %}
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+  {# ── Griglia piloti: selezionabile solo se non c'è già una scelta ── #}
+  <div class="lg:col-span-2">
+    {% if picker_locked %}
+      <p class="mb-3 text-muted">Per cambiare pilota cestina prima la scelta qui sopra.</p>
+    {% endif %}
+
+    <form method="post" data-confirm-submit>
+      {% csrf_token %}
+      {% include "fantaApp/_driver_picker.html" with picker_one_column=True %}
+    </form>
+  </div>
+
   <aside class="card lg:sticky lg:top-20">
     <details data-open-wide>
       <summary class="cursor-pointer px-5 py-3 font-bold">Quanto vale ogni posizione</summary>
-      <div class="overflow-x-auto border-t border-line">
+      <div class="overflow-x-auto border-t border-line lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto">
         <table class="table-clean text-sm">
-          <thead>
+          <thead class="sticky top-0">
             <tr>
               <th>Pos.</th>
               <th class="!text-right">Punti</th>
@@ -85,18 +99,6 @@
       </div>
     </details>
   </aside>
-
-  {# ── Griglia piloti: selezionabile solo se non c'è già una scelta ── #}
-  <div class="lg:col-span-2">
-    {% if picker_locked %}
-      <p class="mb-3 text-muted">Per cambiare pilota cestina prima la scelta qui sopra.</p>
-    {% endif %}
-
-    <form method="post" data-confirm-submit>
-      {% csrf_token %}
-      {% include "fantaApp/_driver_picker.html" with picker_one_column=True %}
-    </form>
-  </div>
 </div>
 
 {% include "fantaApp/_confirm_dialog.html" %}
