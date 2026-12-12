@@ -656,11 +656,9 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
         ("q2_pass", "Passano il Q2"),
         ("q3_top3", "Top 3 in Q3"),
     ]
-    slot_limits = {
-        "q1_pass": 6,
-        "q2_pass": 5,
-        "q3_top3": 3,
-    }
+    # Piloti per slot dalle regole, gli stessi del regolamento: ne servono
+    # esattamente tanti (#59).
+    slot_limits = rules.MULTI_CHOICE_SLOT_SIZES
 
     # Scelte già presenti (dict slot -> choice istanza)
     existing = {code: [] for code, _ in slots}
@@ -682,17 +680,18 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
             for code, _ in slots
         }
 
-        for code, _ in slots:
+        for code, label in slots:
             if len(submitted_by_slot[code]) > slot_limits[code]:
                 messages.error(
                     request,
-                    f"Hai superato il limite per {code}: massimo {slot_limits[code]} piloti.",
+                    f"Hai superato il limite per «{label}»: massimo {slot_limits[code]} piloti.",
                 )
                 return redirect(request.get_full_path())
             elif len(submitted_by_slot[code]) < slot_limits[code]:
                 messages.error(
                     request,
-                    f"Il numero di piloti non è sufficiente. Effeattua tutte le scelte",
+                    f"Piloti insufficienti in «{label}»: ne servono {slot_limits[code]}. "
+                    "Effettua tutte le scelte.",
                 )
                 return redirect(request.get_full_path())
 

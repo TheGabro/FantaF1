@@ -5465,6 +5465,60 @@ class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class SprintWeekendQualifyingExactPicksTests(WeekendPagesFixture, TestCase):
+    """#59: la qualifica a slot vuole esattamente 6/5/3 piloti, da rules.py, e
+    la pagina dice lo stesso; i messaggi usano i nomi degli slot."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        self.url = reverse(
+            "race_qualifying_multi_choice",
+            args=[
+                self.championship.id,
+                self.sprint_weekend.id,
+                self.sprint_weekend_qualifying.id,
+            ],
+        )
+
+    def test_rules_text_asks_for_exact_counts_from_the_rules(self):
+        sizes = rules.MULTI_CHOICE_SLOT_SIZES
+
+        response = self.client.get(self.url)
+
+        self.assertContains(
+            response,
+            f"esattamente {sizes['q1_pass']} piloti che passeranno il Q1, "
+            f"{sizes['q2_pass']} che passeranno il Q2 e la top {sizes['q3_top3']}",
+        )
+        self.assertNotContains(response, "fino a")
+
+    def test_too_few_drivers_names_the_slot(self):
+        response = self.client.post(
+            self.url, {"drivers_q1_pass": ["1", "2"]}, follow=True
+        )
+
+        self.assertContains(
+            response, "Piloti insufficienti in «Passano il Q1»: ne servono 6."
+        )
+        self.assertNotContains(response, "Effeattua")
+        self.assertFalse(PlayerQualifyingMultiChoice.objects.exists())
+
+    def test_too_many_drivers_names_the_slot(self):
+        response = self.client.post(
+            self.url,
+            {"drivers_q1_pass": [str(n) for n in range(1, 8)]},
+            follow=True,
+        )
+
+        self.assertContains(
+            response, "Hai superato il limite per «Passano il Q1»: massimo 6 piloti."
+        )
+        self.assertNotContains(response, "q1_pass:")
+        self.assertFalse(PlayerQualifyingMultiChoice.objects.exists())
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class SprintQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
     """#188: dopo il via la scelta delle Qualifiche Sprint porta ai risultati."""
 
