@@ -13,9 +13,10 @@
    chiede conferma con il dialog di confirm-submit.js.
    Ogni casella della griglia ([data-driver-row]) espone i dati in data-driver-*
    (vedi _start_grid.html): il bottone è la casella intera. Nel GP, raggiunti i
-   2 piloti, le altre caselle si spengono e sulle due scelte compare la stellina
-   [data-set-pupillo]; nella Sprint un clic su un altro pilota sostituisce la
-   scelta. */
+   2 piloti, le altre caselle si spengono; la stellina [data-set-pupillo]
+   compare su ogni pilota scelto, già dal primo (#359). Nella Sprint un clic su
+   un altro pilota sostituisce la scelta.
+   Il riquadro mostra disponibili, costi, sconti, totale e rimanenti (#355). */
 (function () {
   'use strict';
 
@@ -37,6 +38,8 @@
   var totalEl = document.getElementById('selected-total-cost');
   var driversCostEl = document.getElementById('selected-drivers-cost');
   var pupilloDiscountEl = document.getElementById('selected-pupillo-discount');
+  var pupilloDiscountRow = document.getElementById('selected-pupillo-discount-row');
+  var remainingEl = document.getElementById('selected-remaining-credit');
   var pupilloInput = document.getElementById('pupillo-driver-input');
   var saveButton = document.getElementById('save-selection-button');
   var overBudgetNote = document.getElementById('over-budget-note');
@@ -144,6 +147,15 @@
       pupilloDiscountEl.textContent = pupDiscount ? '−' + pupDiscount + ' FM' : '—';
       pupilloDiscountEl.classList.toggle('text-ok', pupDiscount > 0);
     }
+    /* #359: la riga compare appena il pupillo è scelto, anche con un pilota solo */
+    if (pupilloDiscountRow) pupilloDiscountRow.hidden = !pupRow;
+
+    /* #355: sotto zero solo con l'ultima staccata */
+    if (remainingEl) {
+      var remaining = balance - total;
+      remainingEl.textContent = remaining < 0 ? '−' + (-remaining) : String(remaining);
+      remainingEl.classList.toggle('text-accent', remaining < 0);
+    }
 
     var full = selectedIds.length === maxDrivers;
     var missingPupillo = hasPupillo && !(pupilloId() && isSelected(pupilloId()));
@@ -192,7 +204,8 @@
 
       var star = row.querySelector('[data-set-pupillo]');
       if (star) {
-        star.hidden = locked || !(hasPupillo && selected && full);
+        /* #359: già dal primo pilota, così lo sconto si vede subito */
+        star.hidden = locked || !(hasPupillo && selected);
         star.textContent = isPup ? '★ Pupillo' : '☆ Pupillo';
         star.setAttribute('aria-pressed', isPup ? 'true' : 'false');
         star.classList.toggle('is-pupillo', isPup);
