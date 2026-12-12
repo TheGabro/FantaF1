@@ -5613,6 +5613,52 @@ class SprintWeekendQualifyingExactPicksTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class SprintQualifyingRewardsTests(WeekendPagesFixture, TestCase):
+    """#381: nella scelta delle Qualifiche Sprint ogni turno dice le posizioni
+    che servono e il premio, dal regolamento; le regole spiegano cascata, sconto
+    del pronostico inserito e bonus legato alla scelta della Sprint."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        self.url = reverse(
+            "sprint_race_qualifying_choice",
+            args=[
+                self.championship.id,
+                self.sprint_weekend.id,
+                self.sprint_qualifying.id,
+            ],
+        )
+
+    def test_each_turn_shows_positions_and_reward(self):
+        cuts = rules.SPRINT_SHOOTOUT_CUTS
+
+        response = self.client.get(self.url)
+
+        self.assertContains(response, f"Fuori dai primi {cuts['sq1']}")
+        self.assertContains(response, f"P{cuts['sq1'] + 1} o oltre")
+        self.assertContains(response, f"P{cuts['sq2'] + 1}–P{cuts['sq1']}")
+        self.assertContains(response, f"P{cuts['sq3'] + 1}–P{cuts['sq2']}")
+        for code in ("sq1", "sq2", "sq3"):
+            rule = rules.SPRINT_BONUS_RULES[f"{code}_hit"]
+            with self.subTest(turn=code):
+                self.assertContains(
+                    response, f"sconto di {rule['credit_discount']} FM sulla Sprint"
+                )
+        modifier = rules.SPRINT_BONUS_RULES["sq3_hit"]["points_modifier"]
+        self.assertContains(response, f"+{modifier} punti sulla Sprint")
+        self.assertNotContains(response, "SQ1 – eliminato")
+
+    def test_rules_explain_cascade_and_sprint_choice(self):
+        response = self.client.get(self.url)
+
+        made = rules.SPRINT_BONUS_RULES["made"]["credit_discount"]
+        self.assertContains(response, "I turni sono a cascata")
+        self.assertContains(response, f"SQ1 sbagliato lo sconto è di {made} FM")
+        self.assertContains(response, "Il bonus vale solo se scegli anche il")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class SprintQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
     """#188: dopo il via la scelta delle Qualifiche Sprint porta ai risultati."""
 
