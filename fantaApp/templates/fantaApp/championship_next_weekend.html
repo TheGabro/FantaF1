@@ -42,12 +42,12 @@
     {% endif %}
 
     {% comment %}
-    Ogni sessione con i pulsanti secondo lo stato (#193): «Risultati» e «Scelte
-    di tutti» dal via (#285), spento se la griglia non c'è ancora o se il
-    giocatore non può più scegliere le gare (#342), altrimenti
-    «Scegli»/«Modifica». Sotto, quanti hanno già scelto nella propria lega e nel
-    campionato (#201): porta alle scelte di tutti della sessione, che prima del
-    via mostrano lo stesso conteggio lega per lega.
+    Ogni sessione con i pulsanti secondo lo stato (#193): «Risultati» dal via,
+    spento se la griglia non c'è ancora o se il giocatore non può più scegliere
+    le gare (#342), altrimenti «Scegli»/«Modifica». Accanto, prima e dopo il
+    via, «Scelte di tutti» (#285, #360): prima del via la pagina mostra quanti
+    hanno scelto, lega per lega. Sotto il nome, lo stesso conteggio come testo
+    (#201, #360): nella propria lega e nel campionato.
     {% endcomment %}
     <ul class="divide-y divide-line">
       {% for s in next_weekend.all_sessions %}
@@ -66,13 +66,11 @@
               {% endif %}
               {% if choice_counts.total %}
                 <p class="note mt-1">
-                  {% if s.all_choices_url %}<a href="{{ s.all_choices_url }}" class="text-accent underline-offset-2 hover:underline">{% endif %}
                   Hanno scelto:
                   {% if choice_counts.league_size %}
-                    <strong{% if not s.all_choices_url %} class="text-ink"{% endif %}>{{ s.chosen_league }}/{{ choice_counts.league_size }}</strong> nella tua lega ·
+                    <strong>{{ s.chosen_league }}/{{ choice_counts.league_size }}</strong> nella tua lega ·
                   {% endif %}
                   {{ s.chosen_total }}/{{ choice_counts.total }} nel campionato
-                  {% if s.all_choices_url %}</a>{% endif %}
                 </p>
                 {% if choice_counts.league_size %}
                   <span class="mt-1 block h-1 w-full max-w-xs overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
@@ -95,10 +93,6 @@
 
             {% if s.has_started %}
               <a href="{% url s.results_url_name championship.id next_weekend.weekend.id s.event.id %}?from=play" class="btn-secondary shrink-0">Risultati</a>
-              {# Scelte di tutti nella stessa sessione (#285), per chi gioca o gestisce il campionato #}
-              {% if s.all_choices_url %}
-                <a href="{{ s.all_choices_url }}" class="btn-secondary shrink-0">Scelte di tutti</a>
-              {% endif %}
             {% elif current_championship_player %}
               {% if s.locked_reason %}
                 <span class="btn-secondary shrink-0" aria-disabled="true" title="Non puoi più scegliere le gare: {{ s.locked_reason }}">{% if s.has_choice %}Modifica{% else %}Scegli{% endif %}</span>
@@ -109,6 +103,10 @@
                   {% if s.has_choice %}Modifica{% else %}Scegli{% endif %}
                 </a>
               {% endif %}
+            {% endif %}
+            {# Scelte di tutti nella stessa sessione, prima e dopo il via (#285, #360), per chi gioca o gestisce il campionato #}
+            {% if s.all_choices_url %}
+              <a href="{{ s.all_choices_url }}" class="btn-secondary shrink-0">Scelte di tutti</a>
             {% endif %}
           </div>
         </li>
