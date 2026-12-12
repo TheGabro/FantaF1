@@ -84,8 +84,10 @@
 /* ── Token semantici: light ─────────────────────────────────────────── */
 :root {
   --bg-base: #f2f3f5;
-  --bg-surface: #ffffff;
-  --bg-surface-2: #f7f8fa;
+  /* #362: riquadri in bianco sporco, meno abbaglianti. Lo sfondo resta: più
+     scuro porterebbe sotto 4,5:1 i titoli in --warn e il rosso (vedi PR). */
+  --bg-surface: #fafaf8;
+  --bg-surface-2: #f3f4f6;
   --text-ink: #15151e;
   --text-muted: #576273;
   --border-line: #e2e5ea;
