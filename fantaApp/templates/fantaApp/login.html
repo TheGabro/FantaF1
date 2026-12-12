@@ -44,7 +44,7 @@
   <p class="mt-4 text-center text-muted">
     Non hai ancora un account?
     <a href="{% url 'register' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
-       class="font-semibold text-accent hover:underline">Registrati</a>
+       class="font-semibold underline underline-offset-2 hover:text-accent">Registrati</a>
   </p>
 </div>
 {% endblock %}

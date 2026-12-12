@@ -16,8 +16,8 @@
     <link rel="manifest" href="{% static 'fantaApp/site.webmanifest' %}" />
     {# Barra del browser sul telefono dello stesso colore dell'header. Senza JavaScript segue il tema del #}
     {# sistema (media); lo script qui sotto e app.js la allineano al tema scelto col pulsante. #}
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" data-light="#ffffff" data-dark="#1a1b21" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1b21" data-light="#ffffff" data-dark="#1a1b21" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb" data-light="#f9fafb" data-dark="#1a1b21" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1b21" data-light="#f9fafb" data-dark="#1a1b21" />
     <script>
       /* Applica il tema prima del paint per evitare flash: localStorage → preferenza OS */
       (function () {
@@ -40,7 +40,7 @@
 
   <body class="flex min-h-screen flex-col">
     {% nav_section as section %}
-    <header class="sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
+    <header class="site-header sticky top-0 z-40 border-b border-line bg-surface/95 backdrop-blur">
       <nav class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4" aria-label="Menu principale">
         {# Il logo è il link alla home (#92). Classifiche F1 e Il gioco stanno nella home e nel footer (#131). #}
         <a href="{% url 'home' %}"
