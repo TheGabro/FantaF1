@@ -6155,7 +6155,10 @@ class SprintQualifyingResultsTests(PublicChampionshipMixin, WeekendPagesFixture,
         self.assertEqual(pick["credit_discount"], rule["credit_discount"])
         self.assertEqual([s["grid_position"] for s in pick["slots"]], [18, 12, 8])
         self.assertContains(response, "Griglia della Sprint: P18")
-        self.assertContains(response, "SQ1 – eliminato")
+        # #381: the positions of each turn, as in the choice page
+        for label in ("P17 o oltre", "P11–P16", "P6–P10"):
+            self.assertContains(response, f'<p class="label">{label}</p>')
+        self.assertNotContains(response, "eliminato")
         self.assertContains(response, "Punti bonus sulla Sprint")
 
     def test_the_cascade_stops_at_the_first_miss(self):
@@ -6225,7 +6228,7 @@ class SprintQualifyingResultsTests(PublicChampionshipMixin, WeekendPagesFixture,
         response = self.client.get(self.url)
 
         self.assertContains(response, "1:31.456")
-        self.assertContains(response, "Tuo · SQ2")
+        self.assertContains(response, "Tuo · P11–P16")
         self.assertContains(response, "row-selected", count=1)
 
     def test_during_the_session_says_qualifying_in_progress(self):
@@ -8062,7 +8065,9 @@ class DynamicTextsTests(WeekendPagesFixture, TestCase):
             reverse("championship_my_choices", args=[self.championship.id])
         )
 
-        self.assertContains(page, "SQ1 – eliminato")
+        # #381: the Sprint qualifying turns by their positions
+        self.assertContains(page, "P17 o oltre")
+        self.assertNotContains(page, "eliminato")
         self.assertContains(page, "Passano il Q1")
         self.assertNotContains(page, "Out in SQ1")
         self.assertNotContains(page, "Pass Q1")

@@ -104,9 +104,9 @@ def sprint_qualifying_results(request, championship_id, weekend_id, event_id):
         )
 
     pick = _shootout_pick(player, qualifying) if player else None
-    # Nella classifica i piloti scelti portano lo slot in cui sono stati messi.
+    # Nella classifica i piloti scelti portano le posizioni del loro turno (#381).
     slot_by_driver_id = {
-        slot["driver"].id: slot["code"]
+        slot["driver"].id: slot["label"]
         for slot in (pick["slots"] if pick else [])
         if slot["driver"]
     }

@@ -19,7 +19,7 @@ from ..services import player_choices as pc
 from ..services import bonuses, costs, rules, helper
 from .weekend_teams import use_weekend_teams
 from .race_classification import race_classification
-from .rulebook import rulebook
+from .rulebook import SHOOTOUT_POSITIONS, rulebook
 from .dashboard import (
     _mark_missing_grids,
     _mark_race_locks,
@@ -276,19 +276,15 @@ def sprint_qualifying_choice(request, championship_id, weekend_id, event_id):
         {
             "code": code,
             "title": f"Fuori dai primi {cuts[code]}",
-            "positions": (
-                f"P{cuts[code] + 1}–P{cuts[previous]}"
-                if previous
-                else f"P{cuts[code] + 1} o oltre"
-            ),
+            "positions": SHOOTOUT_POSITIONS[code],
             # A cascata: il premio di un turno vale con i turni prima indovinati
             "when": when,
             "rule": shootout[code],
         }
-        for code, previous, when in (
-            ("sq1", None, "Se indovinato"),
-            ("sq2", "sq1", "Se indovinati SQ1 e SQ2"),
-            ("sq3", "sq2", "Se indovinati tutti e tre"),
+        for code, when in (
+            ("sq1", "Se indovinato"),
+            ("sq2", "Se indovinati SQ1 e SQ2"),
+            ("sq3", "Se indovinati tutti e tre"),
         )
     ]
 

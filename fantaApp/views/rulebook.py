@@ -30,6 +30,13 @@ _SHOOTOUT_LEVEL_LABELS = {
     "sq2_hit": f"…e SQ2: il pilota resta fuori dai primi {_CUTS['sq2']}",
     "sq3_hit": f"…e SQ3: il pilota resta fuori dai primi {_CUTS['sq3']}",
 }
+# Posizioni nella griglia della Sprint con cui ogni turno è indovinato (#381):
+# la stessa dicitura nella scelta, nei risultati e in Le mie scelte.
+SHOOTOUT_POSITIONS = {
+    "sq1": f"P{_CUTS['sq1'] + 1} o oltre",
+    "sq2": f"P{_CUTS['sq2'] + 1}–P{_CUTS['sq1']}",
+    "sq3": f"P{_CUTS['sq3'] + 1}–P{_CUTS['sq2']}",
+}
 
 
 def rulebook():

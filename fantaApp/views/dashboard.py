@@ -28,6 +28,7 @@ from ..services import rules
 from ..services import standings
 from .all_choices.links import weekend_page_links
 from .invites import build_invite_url
+from .rulebook import SHOOTOUT_POSITIONS
 from .weekend_teams import use_weekend_teams, weekend_teams
 from .championship.access import championship_visible
 
@@ -1130,14 +1131,13 @@ def _choice_counts(championship, player, sessions):
 
 
 # Nomi degli slot come nelle pagine di scelta: le etichette del modello sono in
-# inglese («Pass Q1», «Out in SQ1») e il backend resta in inglese (#101).
+# inglese («Pass Q1», «Out in SQ1») e il backend resta in inglese (#101). Per le
+# Qualifiche Sprint, le posizioni che fanno indovinare il turno (#381).
 _CHOICE_SLOT_LABELS = {
     "q1_pass": "Passano il Q1",
     "q2_pass": "Passano il Q2",
     "q3_top3": "Top 3 in Q3",
-    "sq1": "SQ1 – eliminato",
-    "sq2": "SQ2 – eliminato",
-    "sq3": "SQ3 – posizione 6‑10",
+    **SHOOTOUT_POSITIONS,
 }
 
 
