@@ -1,3 +1,5 @@
+from collections import Counter
+
 from django.forms import ValidationError
 from django.contrib import messages
 from django.http import Http404
@@ -19,6 +21,7 @@ from ..services import player_choices as pc
 from ..services import bonuses, costs, rules, helper
 from .weekend_teams import use_weekend_teams
 from .race_classification import race_classification
+from .rulebook import rulebook
 from .dashboard import (
     _mark_missing_grids,
     _mark_race_locks,
@@ -894,8 +897,16 @@ def regular_weekend_race_qualifying_choice(request, player, champ, weekend, even
     maxed_team_ids = set(teams_maxed_out)
     max_picks_per_team = rules.REGULAR_QUALIFYING_MAX_PICKS_PER_TEAM
     selected_driver_id = existing.driver_id if existing else None
+    # Scelte della stagione per scuderia, compresa quella di questo weekend
+    # (#379): contate su Driver.team, come il limite.
+    team_picks = Counter(
+        Driver.objects.filter(
+            id__in=[*locked_events_by_driver_id, selected_driver_id]
+        ).values_list("team_id", flat=True)
+    )
     for driver in drivers_available:
         driver.is_selected = driver.id == selected_driver_id
+        driver.team_picks = team_picks[driver.team_id]
         locked_event = locked_events_by_driver_id.get(driver.id)
         if locked_event:
             driver.locked_reason = f"già usato · {locked_event}"
@@ -920,6 +931,8 @@ def regular_weekend_race_qualifying_choice(request, player, champ, weekend, even
         # La griglia si spegne quando la scelta è già fatta (serve il cestino).
         "picker_locked": bool(existing),
         "max_picks_per_team": max_picks_per_team,
+        # Premi per posizione e scelta mancata, dal regolamento (#379)
+        "rulebook": rulebook(),
     }
     return render(request, "fantaApp/regular_race_qualifying_choice.html", context)
 
