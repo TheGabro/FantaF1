@@ -19,6 +19,7 @@ from ..services import player_choices as pc
 from ..services import bonuses, costs, rules, helper
 from .weekend_teams import use_weekend_teams
 from .race_classification import race_classification
+from .rulebook import rulebook
 from .dashboard import (
     _mark_missing_grids,
     _mark_race_locks,
@@ -754,6 +755,11 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
     drivers_avail.sort(key=lambda driver: driver.team.name)
 
     sprint_qualifying = weekend.qualifyings.filter(type="sprint").first()
+    # Premio di ogni livello sotto il suo gruppo, dal regolamento (#380): stesso
+    # ordine degli slot.
+    slot_rules = dict(
+        zip(rules.VALID_MULTI_CHOICE_SLOTS, rulebook()["multichoice"], strict=True)
+    )
     context = {
         "championship": champ,
         "weekend": weekend,
@@ -761,6 +767,7 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
         "event": qualifying,
         "slots": slots,
         "slot_limits": slot_limits,
+        "slot_rules": slot_rules,
         "existing": existing,  # dict slot -> choice
         "drivers": drivers_avail,  # per i select ancora vuoti
         # Qualifiche Sprint e Sprint sono già corse: dalla scelta si vedono i
