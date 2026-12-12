@@ -16,7 +16,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
   <h1 class="page-title mt-1">Domande frequenti</h1>
   <p class="mt-2 max-w-2xl text-muted">
     Le risposte brevi alle domande più comuni. Per le regole complete c'è il
-    <a href="{% url 'game_rules' %}" class="text-accent">regolamento</a>.
+    <a href="{% url 'game_rules' %}" class="underline underline-offset-2 hover:text-accent">regolamento</a>.
   </p>
 </div>
 
@@ -54,7 +54,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
         <p class="mt-2 text-muted">
           Gruppi di giocatori dentro lo stesso campionato. Ogni lega ha la sua classifica; la classifica
           generale mette insieme tutte le leghe.
-          <a href="{% url 'game_rules' %}#classifiche" class="text-accent">Classifiche →</a>
+          <a href="{% url 'game_rules' %}#classifiche" class="underline underline-offset-2 hover:text-accent">Classifiche →</a>
         </p>
       </details>
       <details class="px-5 py-3">
@@ -73,7 +73,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
         <p class="mt-2 text-muted">
           Nei weekend classici le Qualifiche del sabato e due piloti per il Gran Premio, uno dei quali è il
           pupillo. Nei weekend sprint anche le Qualifiche Sprint del venerdì e un pilota per la Sprint.
-          <a href="{% url 'game_rules' %}#weekend" class="text-accent">Il weekend →</a>
+          <a href="{% url 'game_rules' %}#weekend" class="underline underline-offset-2 hover:text-accent">Il weekend →</a>
         </p>
       </details>
       <details class="border-b border-line px-5 py-3">
@@ -111,7 +111,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
         <p class="mt-2 text-muted">
           {{ rulebook.starting_credit }} per tutta la stagione: devono bastare per tutte le gare.
           Ogni Gran Premio cancellato ne toglie {{ rulebook.cancelled_gp_credit }}, che tornano se viene recuperato.
-          <a href="{% url 'game_rules' %}#fantamilioni" class="text-accent">Fantamilioni →</a>
+          <a href="{% url 'game_rules' %}#fantamilioni" class="underline underline-offset-2 hover:text-accent">Fantamilioni →</a>
         </p>
       </details>
       <details class="border-b border-line px-5 py-3">
@@ -122,7 +122,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
           poi gratis. Nel Gran Premio chi è nei primi posti del mondiale piloti costa un extra: da
           {{ standings_extra_first }} FM per il primo a {{ standings_extra_last }} FM per il {{ standings_extra_last_position }}°;
           nel primo GP della stagione l'extra non c'è.
-          <a href="{% url 'game_rules' %}#costi" class="text-accent">Costo dei piloti →</a>
+          <a href="{% url 'game_rules' %}#costi" class="underline underline-offset-2 hover:text-accent">Costo dei piloti →</a>
         </p>
       </details>
       <details class="border-b border-line px-5 py-3">
@@ -139,7 +139,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
           fantamilioni: è l'<span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span>, e la usi anche se scendi solo di poco. Dopo puoi scegliere
           solo finché hai fantamilioni, senza più andare sotto zero; a zero o sotto non scegli più, nemmeno
           i piloti gratuiti. I piloti che non puoi permetterti sono spenti nella griglia.
-          <a href="{% url 'game_rules' %}#fantamilioni" class="text-accent">Fantamilioni →</a>
+          <a href="{% url 'game_rules' %}#fantamilioni" class="underline underline-offset-2 hover:text-accent">Fantamilioni →</a>
         </p>
       </details>
       <details class="px-5 py-3">
@@ -157,7 +157,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
           scuderia al massimo {{ rulebook.max_picks_per_team }} volte. Conta la posizione nella griglia di
           partenza del Gran Premio: dà i punti qualifica (∂), uno sconto o un malus sul Gran Premio e un
           moltiplicatore dei suoi punti, fino a ×{{ rulebook.regular_qualifying.0.points_multiplier }} con la pole.
-          <a href="{% url 'game_rules' %}#qualifiche-classico" class="text-accent">Tabella →</a>
+          <a href="{% url 'game_rules' %}#qualifiche-classico" class="underline underline-offset-2 hover:text-accent">Tabella →</a>
         </p>
       </details>
       <details class="border-b border-line px-5 py-3">
@@ -168,7 +168,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
           {{ rulebook.multi_choice_slot_sizes.q3_top3 }} in qualsiasi ordine. Ogni livello sblocca il
           successivo: il Q2 conta solo se hai indovinato il Q1, la top {{ rulebook.multi_choice_slot_sizes.q3_top3 }}
           solo se hai indovinato anche il Q2. Più livelli indovini, più crescono sconto, moltiplicatore e punti ∂.
-          <a href="{% url 'game_rules' %}#qualifiche-weekend-sprint" class="text-accent">Tabella →</a>
+          <a href="{% url 'game_rules' %}#qualifiche-weekend-sprint" class="underline underline-offset-2 hover:text-accent">Tabella →</a>
         </p>
       </details>
       <details class="px-5 py-3">
@@ -180,7 +180,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
           {{ rulebook.shootout_cuts.sq3 }} in SQ3. Anche qui ogni turno sblocca il successivo. Già inserire il pronostico
           vale uno sconto sulla Sprint; indovinando i turni lo sconto sale e si aggiungono punti alla Sprint.
           Il bonus vale solo se scegli anche il pilota della Sprint.
-          <a href="{% url 'game_rules' %}#qualifiche-sprint" class="text-accent">Tabella →</a>
+          <a href="{% url 'game_rules' %}#qualifiche-sprint" class="underline underline-offset-2 hover:text-accent">Tabella →</a>
         </p>
       </details>
     </section>
@@ -192,7 +192,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
         <p class="mt-2 text-muted">
           È uno dei due piloti del Gran Premio. Se confermi lo stesso pupillo di weekend in weekend, il suo
           costo scende di {{ rulebook.pupillo_step }} FM in più ogni volta, fino a {{ rulebook.pupillo_max }} FM.
-          <a href="{% url 'game_rules' %}#pupillo" class="text-accent">Pupillo →</a>
+          <a href="{% url 'game_rules' %}#pupillo" class="underline underline-offset-2 hover:text-accent">Pupillo →</a>
         </p>
       </details>
       <details class="px-5 py-3">
@@ -212,7 +212,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
           Nel Gran Premio sono i punti F1 ufficiali dei tuoi due piloti, moltiplicati per il moltiplicatore
           della qualifica del sabato. Nella Sprint sono i punti F1 del tuo pilota più il bonus delle Qualifiche
           Sprint; il moltiplicatore della qualifica non vale per la Sprint. Nessun punto extra per il giro più veloce.
-          <a href="{% url 'game_rules' %}#gran-premio" class="text-accent">Gran Premio →</a>
+          <a href="{% url 'game_rules' %}#gran-premio" class="underline underline-offset-2 hover:text-accent">Gran Premio →</a>
         </p>
       </details>
       <details class="border-b border-line px-5 py-3">
@@ -220,7 +220,7 @@ Ogni risposta porta alla sezione del regolamento che la spiega per intero.
         <p class="mt-2 text-muted">
           Quattro: la classifica della tua lega, la generale con tutte le leghe, la classifica qualifiche
           (punti ∂, un minigioco a parte) e il campionato Sprint (solo i weekend sprint).
-          <a href="{% url 'game_rules' %}#classifiche" class="text-accent">Classifiche →</a>
+          <a href="{% url 'game_rules' %}#classifiche" class="underline underline-offset-2 hover:text-accent">Classifiche →</a>
         </p>
       </details>
       <details class="border-b border-line px-5 py-3">
