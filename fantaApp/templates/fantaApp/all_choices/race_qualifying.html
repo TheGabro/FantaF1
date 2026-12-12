@@ -27,7 +27,7 @@ sul Gran Premio dalla griglia del GP, come nei risultati della qualifica (#195).
           <tr{% if row.player.id == player.id %} class="row-selected"{% endif %}>
             <td class="font-semibold">
               {{ row.player.player_name }}
-              {% if row.player.id == player.id %}<span class="badge-accent ml-1">Tu</span>{% endif %}
+              {% if row.player.id == player.id %}<span class="badge-muted ml-1">Tu</span>{% endif %}
             </td>
             <td class="text-muted">{{ row.player.league.name }}</td>
             <td>

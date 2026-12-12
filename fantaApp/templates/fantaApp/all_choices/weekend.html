@@ -46,7 +46,7 @@ quanti hanno scelto, sessione per sessione.
                 <span aria-hidden="true">▸</span><span class="sr-only">Dettaglio per sessione di {{ row.player.player_name }}</span>
               </button>
               {{ row.player.player_name }}
-              {% if row.player.id == player.id %}<span class="badge-accent ml-1">Tu</span>{% endif %}
+              {% if row.player.id == player.id %}<span class="badge-muted ml-1">Tu</span>{% endif %}
             </td>
             <td class="text-muted">{{ row.player.league.name }}</td>
             <td class="text-right tabular-nums">{% if row.spent is not None %}{{ row.spent }}{% else %}<span class="text-muted">—</span>{% endif %}</td>

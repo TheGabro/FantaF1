@@ -7238,6 +7238,46 @@ class SecondaryElementsColourTests(WeekendPagesFixture, TestCase):
         self.assertContains(response, 'class="hover:text-accent text-ink"')
         self.assertNotContains(response, 'class="hover:text-accent text-accent"')
 
+    def test_tables_shade_the_picked_driver_row_instead_of_red_text(self):
+        team = SimpleNamespace(short_name="Ferrari")
+        results = [
+            SimpleNamespace(
+                driver_id=driver_id,
+                driver=SimpleNamespace(first_name="Nome", last_name=name, team=team),
+                position=position,
+                position_delta=0,
+                starting_grid=position,
+                points=points,
+            )
+            for driver_id, name, position, points in (
+                (1, "Primo", 1, 25),
+                (2, "Scelto", 2, 18),
+            )
+        ]
+
+        html = render_to_string(
+            "fantaApp/_race_classification.html",
+            {"results": results, "selected_driver_ids": [2]},
+        )
+
+        # P1 in the normal text colour, the picked driver on a shaded row
+        self.assertNotIn("bg-accent-strong", html)
+        self.assertIn('<tr class="row-selected">', html)
+        self.assertEqual(html.count("row-selected"), 1)
+        self.assertNotIn("text-accent", html)
+        self.assertIn('<span class="badge-muted ml-1">Tuo</span>', html)
+
+    def test_standings_shade_the_own_row(self):
+        self.client.force_login(self.user)
+
+        response = self.client.get(
+            reverse("championship_league_standings", args=[self.championship.id])
+        )
+
+        self.assertContains(response, 'class="row-me"', count=1)
+        self.assertContains(response, '<span class="badge-muted ml-2">Tu</span>')
+        self.assertNotContains(response, "badge-accent ml-2")
+
 
 @override_settings(STORAGES=TEST_STORAGES)
 class NextWeekendAllChoicesLinksTests(PublicChampionshipMixin, WeekendPagesFixture, TestCase):
