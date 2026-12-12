@@ -19,6 +19,7 @@ from ..services import player_choices as pc
 from ..services import bonuses, costs, rules, helper
 from .weekend_teams import use_weekend_teams
 from .race_classification import race_classification
+from .rulebook import rulebook
 from .dashboard import (
     _mark_missing_grids,
     _mark_race_locks,
@@ -267,12 +268,34 @@ def sprint_qualifying_choice(request, championship_id, weekend_id, event_id):
     )
     drivers_avail.sort(key=lambda driver: driver.team.name)
 
+    # Per ogni turno le posizioni che servono e il premio, dal regolamento (#381)
+    book = rulebook()
+    cuts = book["shootout_cuts"]
+    shootout = dict(zip(("made", "sq1", "sq2", "sq3"), book["shootout"], strict=True))
+    slot_rows = [
+        {
+            "code": code,
+            "title": f"Fuori dai primi {cuts[code]}",
+            "positions": book["shootout_positions"][code],
+            # A cascata: il premio di un turno vale con i turni prima indovinati
+            "when": when,
+            "rule": shootout[code],
+        }
+        for code, when in (
+            ("sq1", "Se indovinato"),
+            ("sq2", "Se indovinati SQ1 e SQ2"),
+            ("sq3", "Se indovinati tutti e tre"),
+        )
+    ]
+
     context = {
         "championship": champ,
         "weekend": weekend,
         "breadcrumb": _breadcrumb(request, champ, weekend, "Qualifiche Sprint"),
         "event": qualifying,
         "slots": slots,
+        "slot_rows": slot_rows,
+        "made_rule": shootout["made"],
         "existing": existing,  # dict slot -> choice
         "drivers": drivers_avail,  # per i select ancora vuoti
     }
