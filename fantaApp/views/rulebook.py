@@ -86,6 +86,7 @@ def rulebook():
         "grid_q1_pass_max_position": rules.GRID_Q1_PASS_MAX_POSITION,
         "grid_q2_pass_max_position": rules.GRID_Q2_PASS_MAX_POSITION,
         "shootout_cuts": rules.SPRINT_SHOOTOUT_CUTS,
+        "shootout_positions": SHOOTOUT_POSITIONS,
         "penalty_points_step": PENALTY_POINTS_STEP,
         "penalty_first_points_miss": PENALTY_FREE_MISSES + 1,
         "penalty_examples": [PENALTY_POINTS_STEP * n for n in (1, 2, 3)],
