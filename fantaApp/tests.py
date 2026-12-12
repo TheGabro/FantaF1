@@ -3635,6 +3635,16 @@ class GameRulesPageTests(WeekendPagesFixture, TestCase):
         self.assertNotContains(response, "Costo dei piloti")
         self.assertNotIn("rulebook", response.context)
 
+    def test_grand_prix_points_keep_the_decimals(self):
+        """#375: i punti del Gran Premio tengono i decimali (#273)."""
+        response = self.client.get(reverse("game_rules"))
+
+        self.assertContains(
+            response,
+            "I punti tengono i decimali: 33 × 1,2 = 39,6, senza arrotondamenti.",
+        )
+        self.assertNotContains(response, "per eccesso")
+
 
 @override_settings(STORAGES=TEST_STORAGES)
 class GameFaqPageTests(TestCase):
