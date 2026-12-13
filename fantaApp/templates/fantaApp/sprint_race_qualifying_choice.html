@@ -12,22 +12,28 @@
 <h2 class="heading mb-2">{{ weekend.event_name }} · <span class="text-warn">Qualifiche Sprint</span></h2>
 
 <p class="mb-5 text-muted">
-  <strong class="text-ink">Regole:</strong> pronostica un pilota per ciascuno slot.
-  Ogni pilota può comparire in un solo slot; puoi salvare anche solo alcune scelte.
+  <strong class="text-ink">Regole:</strong> per ogni turno scegli un pilota che <strong class="text-ink">non</strong>
+  passerà il taglio, sulla griglia di partenza della Sprint (penalità incluse). I turni sono a cascata:
+  SQ2 conta solo se hai indovinato SQ1, SQ3 solo se hai indovinato anche SQ2. Con un pronostico inserito
+  ma SQ1 sbagliato lo sconto è di {{ made_rule.credit_discount }} FM. Il bonus vale solo se scegli anche il
+  pilota della Sprint. Ogni pilota può comparire in un solo turno; puoi salvare anche solo alcune scelte.
 </p>
 
 <div class="mx-auto max-w-2xl">
   <form method="post">{% csrf_token %}
 
   <div class="space-y-3">
-    {% for code, label in slots %}
+    {% for row in slot_rows %}
+      {% with code=row.code %}
       <div class="card flex flex-wrap items-center gap-4 p-4">
         <span class="pos-badge shrink-0 !h-10 !w-14 uppercase">{{ code }}</span>
         <div class="min-w-0 flex-1">
-          <p class="mb-1 font-bold">{{ label }}</p>
+          {# #381: posizioni che servono e premio del turno, dal regolamento #}
+          <p class="font-bold">{{ row.title }} <span class="note font-normal">· {{ row.positions }}</span></p>
+          <p class="note mb-2">{{ row.when }}: sconto di {{ row.rule.credit_discount }} FM sulla Sprint{% if row.rule.points_modifier %} · +{{ row.rule.points_modifier }} punt{{ row.rule.points_modifier|pluralize:"o,i" }} sulla Sprint{% endif %}</p>
           {% with choice=existing|get_item:code %}
             <div class="form-field">
-              <select name="driver_{{ code }}" id="driver_{{ code }}" data-dedupe>
+              <select name="driver_{{ code }}" id="driver_{{ code }}" data-dedupe aria-label="{{ code|upper }}: {{ row.title|lower }}">
                 <option value="">— scegli pilota —</option>
                 {% for d in drivers %}
                   <option value="{{ d.id }}" {% if choice and choice.driver_id == d.id %}selected{% endif %}>
@@ -39,6 +45,7 @@
           {% endwith %}
         </div>
       </div>
+      {% endwith %}
     {% endfor %}
   </div>
 
