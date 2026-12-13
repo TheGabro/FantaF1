@@ -103,6 +103,10 @@
   /* Pilota scelto nella griglia di partenza (#182): quasi nero nel chiaro */
   --pick-ring: #15151e;
   --pick-glow: transparent;
+  /* Badge grigi (#390): bordo netto (≥3,5:1 su ogni sfondo) e testo più scuro,
+     sempre grigi */
+  --badge-muted-ink: #4b5563;
+  --badge-muted-line: #768090;
   /* #362: ombra leggera di riquadri e menu in alto sullo sfondo */
   --shadow-surface: 0 1px 2px rgb(21 21 30 / 0.06), 0 2px 8px rgb(21 21 30 / 0.06);
 }
@@ -125,6 +129,14 @@
   /* Nel tema scuro bianco luminoso, con un alone */
   --pick-ring: #ffffff;
   --pick-glow: rgb(255 255 255 / 0.35);
+  /* Badge grigi: nel tema scuro come il resto del testo secondario */
+  --badge-muted-ink: var(--text-muted);
+  --badge-muted-line: var(--border-line);
+  /* Badge rossi (#390), valori fissi: con color-mix la build aggiunge un
+     ripiego col rosso pieno su fondo e testo */
+  --badge-accent-bg: #51201e;   /* --accent al 24% su --bg-surface */
+  --badge-accent-ink: #ff8c7e;  /* --accent al 55% col bianco: 5,9:1 sul fondo */
+  --badge-accent-line: #d12a17; /* --accent all'80% su --bg-surface: 3,3:1 sul riquadro */
   /* Nel tema scuro la stessa ombra di prima (shadow-sm) */
   --shadow-surface: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
 }
@@ -235,14 +247,26 @@
   .card-pad { @apply p-5; }
 
   /* Badge */
-  .badge, .badge-ok, .badge-warn, .badge-accent, .badge-muted {
+  .badge, .badge-ok, .badge-warn, .badge-accent, .badge-muted, .badge-count {
     @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold;
   }
   .badge-ok { @apply bg-ok-soft text-ok; }
   .badge-warn { @apply bg-warn-soft text-warn; }
   /* Nel tema chiaro il rosso pieno su fondo rosato non regge il contrasto: si usa la variante strong */
-  .badge-accent { @apply bg-accent-soft text-accent-strong dark:text-accent; }
-  .badge-muted { @apply bg-surface-2 text-muted border border-line; }
+  .badge-accent { @apply bg-accent-soft text-accent-strong; }
+  /* Nel tema scuro il fondo rosato spariva sul riquadro (#390): fondo più
+     chiaro, testo rosso schiarito e bordo rosso come anello interno, così le
+     dimensioni del badge non cambiano. */
+  [data-theme="dark"] .badge-accent {
+    background: var(--badge-accent-bg);
+    color: var(--badge-accent-ink);
+    box-shadow: inset 0 0 0 1px var(--badge-accent-line);
+  }
+  .badge-muted { @apply border bg-surface-2; color: var(--badge-muted-ink); border-color: var(--badge-muted-line); }
+  /* Scelte da fare sulla scheda «Gioca» (#390): badge pieno, che si stacca
+     dalla barra; sulla scheda attiva, rossa, bianco con testo rosso. */
+  .badge-count { @apply bg-warn text-white dark:text-canvas; }
+  .championship-tab-active .badge-count { @apply bg-white text-accent-strong; }
 
   /* Barra colore scuderia (da usare con .team-xxx) */
   .team-bar { background: var(--team, #9ca3af); @apply w-1 self-stretch rounded-full shrink-0; }
@@ -282,6 +306,11 @@
   .form-field .errorlist { @apply mt-1 text-sm font-semibold text-accent list-none p-0; }
   .form-field .helptext { @apply mt-1 block text-sm text-muted; }
   .form-field ul.helptext { @apply list-disc space-y-0.5 pl-4; }
+  /* Tendina obbligatoria rimasta vuota all'invio (#390) */
+  .form-field select[aria-invalid="true"] { @apply border-accent ring-1 ring-accent; }
+  /* Piloti mancanti di un gruppo di tendine e riepilogo sopra il pulsante (#390) */
+  .slot-missing { @apply mt-1 text-sm font-semibold text-accent; }
+  .slot-summary { @apply mt-5 font-semibold text-accent; }
 
   /* Toast dei Django messages */
   .toast { @apply flex items-start gap-3 rounded-xl border border-line bg-surface p-4 text-base shadow-lg; }
@@ -304,6 +333,12 @@
      propria scelta o del proprio username ha un'ombreggiatura rossa leggera.
      Al 70% verde, arancio e grigio restano ≥4.5:1 anche sul bianco sporco. */
   .row-selected { @apply bg-accent-soft/70; }
+  /* L'ombreggiatura da sola si vede poco (#390): barra rossa sul bordo sinistro
+     della riga, disegnata nella prima cella perché le colonne non si spostino;
+     prosegue sul dettaglio aperto subito sotto (all_choices/weekend.html). */
+  .row-selected > :first-child,
+  .row-selected + .expandable-detail > :first-child,
+  .table-stats tbody tr.row-me > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 
   /* Tab di navigazione fra le sezioni della dashboard campionato.
      Barra su fondo surface-2, tab attiva a pillola accent: stesso trattamento
