@@ -18,7 +18,7 @@ position_delta) e, solo nel gioco, selected_driver_ids per evidenziare le scelte
     {% for result in results %}
     <tr {% if result.driver_id in selected_driver_ids %}class="row-selected"{% endif %}>
       <td class="text-center">
-        <span class="pos-badge {% if result.position == 1 %}!bg-accent-strong !text-white !border-accent-strong{% endif %}">
+        <span class="pos-badge">
           {% if result.position %}P{{ result.position }}{% else %}—{% endif %}
         </span>
       </td>
@@ -36,11 +36,11 @@ position_delta) e, solo nel gioco, selected_driver_ids per evidenziare le scelte
         {% endif %}
       </td>
       <td class="team-{{ result.driver.team.short_name|slugify }}">
-        <span class="team-chip {% if result.driver_id in selected_driver_ids %}text-accent{% endif %}">
+        <span class="team-chip">
           {{ result.driver.first_name }} {{ result.driver.last_name }}
         </span>
         <span class="note ml-1">{{ result.driver.team.short_name }}</span>
-        {% if result.driver_id in selected_driver_ids %}<span class="badge-accent ml-1">Tuo</span>{% endif %}
+        {% if result.driver_id in selected_driver_ids %}<span class="badge-muted ml-1">Tuo</span>{% endif %}
       </td>
       <td class="text-center text-muted">{% if result.starting_grid %}P{{ result.starting_grid }}{% else %}—{% endif %}</td>
       <td class="text-right font-black">{{ result.points }}</td>

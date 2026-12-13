@@ -68,7 +68,7 @@
       <p class="text-4xl">🔍</p>
       {% if query %}
         <h2 class="subheading mt-2">Nessun campionato aperto si chiama «{{ query }}»</h2>
-        <p class="mx-auto mt-1 max-w-md text-muted">Controlla il nome o <a href="{% url 'championship_search' %}" class="text-accent hover:underline">guarda tutti i campionati aperti</a>.</p>
+        <p class="mx-auto mt-1 max-w-md text-muted">Controlla il nome o <a href="{% url 'championship_search' %}" class="underline underline-offset-2 hover:text-accent">guarda tutti i campionati aperti</a>.</p>
       {% else %}
         <h2 class="subheading mt-2">Nessun campionato accetta iscrizioni</h2>
         <p class="mx-auto mt-1 max-w-md text-muted">Puoi crearne uno tu e farci entrare i tuoi amici.</p>

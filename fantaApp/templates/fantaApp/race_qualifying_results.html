@@ -53,16 +53,16 @@
         {% for result in results %}
         <tr {% if result.driver_id == selected_driver_id %}class="row-selected"{% endif %}>
           <td class="text-center">
-            <span class="pos-badge {% if has_grid and result.grid_position == 1 or not has_grid and result.position == 1 %}!bg-accent-strong !text-white !border-accent-strong{% endif %}">
+            <span class="pos-badge">
               {% if has_grid %}{% if result.grid_position %}P{{ result.grid_position }}{% else %}—{% endif %}{% elif result.position %}P{{ result.position }}{% else %}—{% endif %}
             </span>
           </td>
           <td class="team-{{ result.driver.team.short_name|slugify }}">
-            <span class="team-chip {% if result.driver_id == selected_driver_id %}text-accent{% endif %}">
+            <span class="team-chip">
               {{ result.driver.first_name }} {{ result.driver.last_name }}
             </span>
             <span class="note ml-1">{{ result.driver.team.short_name }}</span>
-            {% if result.driver_id == selected_driver_id %}<span class="badge-accent ml-1">Tuo</span>{% endif %}
+            {% if result.driver_id == selected_driver_id %}<span class="badge-muted ml-1">Tuo</span>{% endif %}
           </td>
           {% if has_grid %}
           <td class="text-center tabular-nums">

@@ -49,7 +49,7 @@
         <div class="shrink-0 text-right">
           <p class="stat-label">Punti</p>
           {% if item.is_scored %}
-            <p class="text-3xl font-black leading-none tabular-nums text-accent">{{ item.points|decimals }}</p>
+            <p class="text-3xl font-black leading-none tabular-nums">{{ item.points|decimals }}</p>
           {% else %}
             <p class="note font-semibold">non ancora calcolati</p>
           {% endif %}
@@ -101,7 +101,7 @@
                 <div class="stat-row shrink-0 rounded-lg border border-line bg-surface-2">
                   <div class="px-4 py-2">
                     <p class="stat-label">Totale</p>
-                    <p class="mt-0.5 text-2xl font-black tabular-nums text-accent">{{ s.result.total_points|decimals }}</p>
+                    <p class="mt-0.5 text-2xl font-black tabular-nums">{{ s.result.total_points|decimals }}</p>
                   </div>
                 </div>
               {% elif s.result %}
@@ -122,7 +122,7 @@
                   {% endif %}
                   <div class="px-4 py-2">
                     <p class="stat-label">Totale</p>
-                    <p class="mt-0.5 text-2xl font-black tabular-nums text-accent">{{ s.result.total_points|decimals }}</p>
+                    <p class="mt-0.5 text-2xl font-black tabular-nums">{{ s.result.total_points|decimals }}</p>
                   </div>
                 </div>
               {% endif %}
@@ -134,7 +134,7 @@
       {# Confronto con gli altri giocatori (#215): il riepilogo si apre dal via. #}
       {% if item.has_started %}
         <div class="border-t border-line px-5 py-3 text-right">
-          <a href="{% url 'weekend_all_choices' championship.id item.weekend.id %}" class="font-semibold text-accent hover:underline">Riepilogo del weekend →</a>
+          <a href="{% url 'weekend_all_choices' championship.id item.weekend.id %}" class="font-semibold underline underline-offset-2 hover:text-accent">Riepilogo del weekend →</a>
         </div>
       {% endif %}
     </section>
@@ -142,7 +142,7 @@
     <div class="card-pad text-center text-base text-muted">
       {% if current_championship_player %}
         Non hai ancora scelte registrate per la stagione {{ championship.year }}.
-        Le sessioni ancora aperte sono nella sezione <a href="{% url 'championship_next_weekend' championship.id %}" class="font-semibold text-accent hover:underline">Prossimo weekend</a>.
+        Le sessioni ancora aperte sono nella sezione <a href="{% url 'championship_next_weekend' championship.id %}" class="font-semibold underline underline-offset-2 hover:text-accent">Prossimo weekend</a>.
       {% else %}
         Non sei iscritto a questo campionato, quindi non c'è nessuno storico di scelte da mostrare.
       {% endif %}

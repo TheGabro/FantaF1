@@ -44,7 +44,7 @@ A ogni modifica del testo si aggiorna LAST_UPDATED in views/site/privacy.py.
         Fanta F1 è un gioco amatoriale tra appassionati di Formula 1, senza scopo di lucro. I tuoi dati li
         trattano Davide Vicenzi e Gabriele Sciurti, che sviluppano e gestiscono il sito, come
         <strong class="text-ink">contitolari del trattamento</strong>. Per qualsiasi domanda sulla privacy
-        scrivi a <a href="mailto:{{ contact_email }}" class="text-accent">{{ contact_email }}</a>.
+        scrivi a <a href="mailto:{{ contact_email }}" class="underline underline-offset-2 hover:text-accent">{{ contact_email }}</a>.
       </p>
       <p class="mt-2 text-muted">
         I due contitolari hanno stabilito con un accordo chi si occupa di cosa. Puoi rivolgerti a uno
@@ -202,11 +202,11 @@ A ogni modifica del testo si aggiorna LAST_UPDATED in views/site/privacy.py.
       </p>
       <p class="mt-2 text-muted">
         Username, nome e cognome li modifichi da
-        {% if user.is_authenticated %}<a href="{% url 'account_profile' %}" class="text-accent">Account</a>{% else %}Account{% endif %}.
+        {% if user.is_authenticated %}<a href="{% url 'account_profile' %}" class="underline underline-offset-2 hover:text-accent">Account</a>{% else %}Account{% endif %}.
         Per tutto il resto, compresa la cancellazione dell'account, scrivi a
-        <a href="mailto:{{ contact_email }}" class="text-accent">{{ contact_email }}</a>: rispondiamo entro un
+        <a href="mailto:{{ contact_email }}" class="underline underline-offset-2 hover:text-accent">{{ contact_email }}</a>: rispondiamo entro un
         mese. Puoi anche presentare reclamo al Garante per la protezione dei dati personali
-        (<a href="https://www.garanteprivacy.it" class="text-accent" rel="noopener">garanteprivacy.it</a>).
+        (<a href="https://www.garanteprivacy.it" class="underline underline-offset-2 hover:text-accent" rel="noopener">garanteprivacy.it</a>).
       </p>
     </section>
 
