@@ -4,7 +4,10 @@
 
 {% block title %}{{ weekend.event_name }} · Qualifiche — Fanta F1{% endblock %}
 
-{% block extra_head %}<script defer src="{% static 'fantaApp/js/select-dedupe.js' %}"></script>{% endblock %}
+{% block extra_head %}
+<script defer src="{% static 'fantaApp/js/select-dedupe.js' %}"></script>
+<script defer src="{% static 'fantaApp/js/slot-count.js' %}"></script>
+{% endblock %}
 
 {% block championship_content %}
 {% include "fantaApp/_breadcrumb.html" %}
@@ -12,13 +15,14 @@
 <div class="mb-2 flex flex-wrap items-center gap-3">
   <h2 class="heading">{{ weekend.event_name }} · <span class="text-accent">Qualifiche</span></h2>
   {# Sessioni già concluse del weekend (#200): ombreggiato finché mancano i risultati #}
+  {# In una nuova scheda (#380): le scelte non salvate restano qui #}
   {% if sprint_qualifying_results.available %}
-    <a href="{{ sprint_qualifying_results.url }}" class="btn-secondary !px-3 !py-1.5 text-sm">Risultati Qualifiche Sprint</a>
+    <a href="{{ sprint_qualifying_results.url }}" target="_blank" rel="noopener" class="btn-secondary !px-3 !py-1.5 text-sm">Risultati Qualifiche Sprint ↗<span class="sr-only"> (si apre in una nuova scheda)</span></a>
   {% elif sprint_qualifying_results %}
     <span class="btn-secondary !px-3 !py-1.5 text-sm" aria-disabled="true" title="Risultati delle Qualifiche Sprint non ancora pubblicati">Risultati Qualifiche Sprint</span>
   {% endif %}
   {% if sprint_results.available %}
-    <a href="{{ sprint_results.url }}" class="btn-secondary !px-3 !py-1.5 text-sm">Risultati Sprint</a>
+    <a href="{{ sprint_results.url }}" target="_blank" rel="noopener" class="btn-secondary !px-3 !py-1.5 text-sm">Risultati Sprint ↗<span class="sr-only"> (si apre in una nuova scheda)</span></a>
   {% elif sprint_results %}
     <span class="btn-secondary !px-3 !py-1.5 text-sm" aria-disabled="true" title="Risultati della Sprint non ancora pubblicati">Risultati Sprint</span>
   {% endif %}
@@ -26,22 +30,31 @@
 
 <p class="mb-5 text-muted">
   <strong class="text-ink">Regole:</strong> pronostica esattamente {{ slot_limits.q1_pass }} piloti che passeranno il Q1, {{ slot_limits.q2_pass }} che passeranno il Q2 e la top {{ slot_limits.q3_top3 }} del Q3, in qualsiasi ordine.
-  Nessun pilota può comparire più di una volta. I pronostici corretti danno sconti in fantamilioni e moltiplicatori dei punti sul Gran Premio.
+  Nessun pilota può comparire più di una volta. I livelli sono a scaletta: un livello vale solo se
+  tutti i piloti del suo gruppo lo raggiungono, e conta il più alto raggiunto, non la somma.
 </p>
 
 <form method="post">{% csrf_token %}
 
 <div class="grid items-start gap-4 md:grid-cols-3">
   {% for code, label in slots %}
+    {% with limit=slot_limits|get_item:code rule=slot_rules|get_item:code %}
     <div class="card-pad">
-      <h3 class="section-title mb-3">{{ label }}</h3>
+      <div class="flex items-baseline justify-between gap-3">
+        <h3 class="section-title">{{ label }}</h3>
+        {# #380: quanti piloti scelti, aggiornato da slot-count.js #}
+        <span class="note tabular-nums"><span data-slot-count="drivers_{{ code }}">{{ existing|get_item:code|length }}</span>/{{ limit }}</span>
+      </div>
+      <p class="note mt-1 mb-3">
+        {{ rule.label }}: sconto di {{ rule.credit_discount }} FM sul GP · {{ rule.qualifying_points }} punti qualifica{% if rule.points_multiplier != 1 %} · punti del GP ×{{ rule.points_multiplier }}{% endif %}
+      </p>
 
       {% with choices=existing|get_item:code %}
         <div class="space-y-2">
-          {% for i in slot_limits|get_item:code|to_range %}
+          {% for i in limit|to_range %}
             {% with selected_choice=choices|get_item:i %}
               <div class="form-field">
-                <select name="drivers_{{ code }}" id="drivers_{{ code }}_{{ i }}" data-dedupe>
+                <select name="drivers_{{ code }}" id="drivers_{{ code }}_{{ i }}" data-dedupe required aria-label="{{ label }}, pilota {{ forloop.counter }} di {{ limit }}">
                   <option value="">— scegli pilota —</option>
                   {% for d in drivers %}
                     <option value="{{ d.id }}" {% if selected_choice and selected_choice.driver_id == d.id %}selected{% endif %}>
@@ -55,6 +68,7 @@
         </div>
       {% endwith %}
     </div>
+    {% endwith %}
   {% endfor %}
 </div>
 
