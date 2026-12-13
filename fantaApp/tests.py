@@ -8522,13 +8522,25 @@ class SiteIconsTests(TestCase):
         html = self.client.get(reverse("home")).content.decode()
 
         self.assertIn(
-            '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff"',
+            '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9fafb"',
             html,
         )
         self.assertIn(
             '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1b21"',
             html,
         )
+
+    def test_light_theme_has_no_bright_white_surfaces(self):
+        """#362: cards and the top menu on an off-white with a light shadow."""
+        html = self.client.get(reverse("home")).content.decode()
+        with open(finders.find("fantaApp/css/main.css"), encoding="utf-8") as f:
+            css = f.read()
+
+        self.assertIn('<header class="site-header ', html)
+        self.assertIn("--bg-surface:#f9fafb", css)
+        self.assertNotIn("--bg-surface:#fff", css)
+        self.assertIn(".site-header{box-shadow:var(--shadow-surface)}", css)
+        self.assertIn("box-shadow:var(--shadow-surface)", css.split(".card,")[1][:200])
 
     def test_icons_have_the_expected_sizes(self):
         self.assertEqual(
