@@ -16,7 +16,7 @@
        {% if active_group == group.group %}aria-current="page"{% endif %}>
       {{ group.label }}
       {% if group.group == "play" and play_pending %}
-        <span class="badge-warn ml-1.5">{{ play_pending }}<span class="sr-only"> {% if play_pending == 1 %}scelta da fare{% else %}scelte da fare{% endif %} nel prossimo weekend</span></span>
+        <span class="badge-count ml-1.5">{{ play_pending }}<span class="sr-only"> {% if play_pending == 1 %}scelta da fare{% else %}scelte da fare{% endif %} nel prossimo weekend</span></span>
       {% endif %}
     </a>
   {% endfor %}

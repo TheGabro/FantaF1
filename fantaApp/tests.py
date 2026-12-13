@@ -4415,6 +4415,8 @@ class ChampionshipEntryTests(PublicChampionshipMixin, WeekendPagesFixture, TestC
         self.assertContains(
             response, "2<span class=\"sr-only\"> scelte da fare nel prossimo weekend"
         )
+        # #390: badge pieno, che si stacca dalla barra delle schede
+        self.assertContains(response, '<span class="badge-count ml-1.5">2<')
 
     def test_no_counter_for_users_who_do_not_play(self):
         response = self._open(self._guest())
@@ -5726,16 +5728,61 @@ class SprintWeekendQualifyingExactPicksTests(WeekendPagesFixture, TestCase):
         )
         self.assertNotContains(response, "fino a")
 
-    def test_too_few_drivers_names_the_slot(self):
-        response = self.client.post(
-            self.url, {"drivers_q1_pass": ["1", "2"]}, follow=True
+    def _incomplete_post(self):
+        """Come il browser: tutte le tendine, due piloti nel Q1 e il resto vuoto."""
+        sizes = rules.MULTI_CHOICE_SLOT_SIZES
+        self.first, self.second = Driver.objects.filter(
+            api_id__in=["drv-smoke-1", "drv-smoke-2"]
+        ).order_by("api_id")
+        return self.client.post(
+            self.url,
+            {
+                "drivers_q1_pass": [self.first.id, self.second.id]
+                + [""] * (sizes["q1_pass"] - 2),
+                "drivers_q2_pass": [""] * sizes["q2_pass"],
+                "drivers_q3_top3": [""] * sizes["q3_top3"],
+            },
         )
 
+    def test_too_few_drivers_lists_every_round(self):
+        # #390: un messaggio solo con i mancanti di tutti i turni.
+        sizes = rules.MULTI_CHOICE_SLOT_SIZES
+
+        response = self._incomplete_post()
+
+        self.assertEqual(response.status_code, 200)
         self.assertContains(
-            response, "Piloti insufficienti in «Passano il Q1»: ne servono 6."
+            response,
+            f"Piloti mancanti: {sizes['q1_pass'] - 2} nel Q1, "
+            f"{sizes['q2_pass']} nel Q2, {sizes['q3_top3']} nel Q3.",
         )
-        self.assertNotContains(response, "Effeattua")
+        self.assertContains(response, f"Mancano {sizes['q1_pass'] - 2} piloti</p>")
         self.assertFalse(PlayerQualifyingMultiChoice.objects.exists())
+
+    def test_too_few_drivers_keeps_the_submitted_choices(self):
+        # #390: niente redirect, le scelte inviate restano nelle tendine e le
+        # tendine vuote sono segnate.
+        response = self._incomplete_post()
+
+        self.assertContains(response, f'value="{self.first.id}" selected', count=1)
+        self.assertContains(response, f'value="{self.second.id}" selected', count=1)
+        self.assertContains(
+            response, '<span data-slot-count="drivers_q1_pass">2</span>'
+        )
+        total = sum(rules.MULTI_CHOICE_SLOT_SIZES.values())
+        self.assertContains(response, 'aria-invalid="true"', count=total - 2)
+
+    def test_complete_page_has_nothing_marked(self):
+        response = self.client.get(self.url)
+
+        self.assertNotContains(response, 'aria-invalid="true"')
+        self.assertContains(
+            response, 'id="missing_q1_pass" class="slot-missing"', count=1
+        )
+        self.assertContains(response, 'aria-describedby="missing_q3_top3"')
+        self.assertContains(
+            response, '<p class="slot-summary" data-slot-summary role="alert" hidden>'
+        )
 
     def test_too_many_drivers_names_the_slot(self):
         response = self.client.post(

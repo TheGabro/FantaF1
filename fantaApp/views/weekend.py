@@ -681,6 +681,8 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
         ("q2_pass", "Passano il Q2"),
         ("q3_top3", "Top 3 in Q3"),
     ]
+    # Turno di ogni slot nei piloti mancanti (#390): «2 nel Q3»
+    slot_rounds = {"q1_pass": "Q1", "q2_pass": "Q2", "q3_top3": "Q3"}
     # Piloti per slot dalle regole, gli stessi del regolamento: ne servono
     # esattamente tanti (#59).
     slot_limits = rules.MULTI_CHOICE_SLOT_SIZES
@@ -699,6 +701,10 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
     ):
         existing.setdefault(choice.selection_slot, []).append(choice)
 
+    # Piloti che mancano in ogni slot dopo un salvataggio incompleto (#390) e
+    # scelte nelle tendine: quelle salvate o, in quel caso, quelle inviate.
+    missing = {}
+    shown = existing
     if request.method == "POST":
         submitted_by_slot = {
             code: [value for value in request.POST.getlist(f"drivers_{code}") if value]
@@ -712,14 +718,32 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
                     f"Hai superato il limite per «{label}»: massimo {slot_limits[code]} piloti.",
                 )
                 return redirect(request.get_full_path())
-            elif len(submitted_by_slot[code]) < slot_limits[code]:
-                messages.error(
-                    request,
-                    f"Piloti insufficienti in «{label}»: ne servono {slot_limits[code]}. "
-                    "Effettua tutte le scelte.",
-                )
-                return redirect(request.get_full_path())
 
+        # #390: un messaggio solo per tutti i turni e la pagina ripresentata con
+        # le scelte inviate, invece del redirect che le perdeva.
+        missing = {
+            code: slot_limits[code] - len(submitted_by_slot[code])
+            for code, _ in slots
+            if len(submitted_by_slot[code]) < slot_limits[code]
+        }
+        if missing:
+            messages.error(
+                request,
+                "Piloti mancanti: "
+                + ", ".join(
+                    f"{n} nel {slot_rounds[code]}" for code, n in missing.items()
+                )
+                + ".",
+            )
+            shown = {
+                code: [
+                    {"driver_id": int(value)} if value.isdigit() else None
+                    for value in request.POST.getlist(f"drivers_{code}")
+                ]
+                for code, _ in slots
+            }
+
+    if request.method == "POST" and not missing:
         selected_clean = [
             driver_id for values in submitted_by_slot.values() for driver_id in values
         ]
@@ -792,7 +816,12 @@ def sprint_weekend_race_qualifying_choice(request, player, champ, weekend, event
         "slots": slots,
         "slot_limits": slot_limits,
         "slot_rules": slot_rules,
-        "existing": existing,  # dict slot -> choice
+        "slot_rounds": slot_rounds,
+        "existing": shown,  # dict slot -> choice (None = tendina vuota)
+        "filled": {
+            code: sum(1 for c in choices if c) for code, choices in shown.items()
+        },
+        "missing": missing,
         "drivers": drivers_avail,  # per i select ancora vuoti
         # Qualifiche Sprint e Sprint sono già corse: dalla scelta si vedono i
         # loro risultati (#200).
