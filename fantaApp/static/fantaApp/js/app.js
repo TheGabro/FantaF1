@@ -80,4 +80,12 @@
     });
     schedule();
   });
+
+  // Riquadri richiudibili accanto alle scelte (#379): aperti da 1024 px in su,
+  // dove stanno a lato; sotto restano chiusi sopra la griglia.
+  if (window.matchMedia && window.matchMedia('(min-width: 64rem)').matches) {
+    Array.prototype.forEach.call(document.querySelectorAll('details[data-open-wide]'), function (d) {
+      d.open = true;
+    });
+  }
 })();

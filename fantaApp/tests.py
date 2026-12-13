@@ -5477,6 +5477,73 @@ class SaturdayQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
 
 
 @override_settings(STORAGES=TEST_STORAGES)
+class SaturdayQualifyingRewardsTests(WeekendPagesFixture, TestCase):
+    """#379: nella scelta della qualifica del sabato, accanto alla griglia, i premi
+    di ogni posizione presi dal regolamento, le scelte già usate per scuderia e
+    cosa succede se non si sceglie."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.user)
+        self.url = reverse(
+            "race_qualifying_choice",
+            args=[
+                self.championship.id,
+                self.regular_weekend.id,
+                self.regular_qualifying.id,
+            ],
+        )
+
+    def test_rewards_table_follows_the_rulebook(self):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, "<details data-open-wide>")
+        self.assertContains(response, "Quanto vale ogni posizione")
+        for rule in weekend_views.rulebook()["regular_qualifying"]:
+            with self.subTest(position=rule["position"]):
+                self.assertContains(
+                    response, f'<td class="font-semibold">P{rule["position"]}</td>'
+                )
+        best_discount = -min(
+            rule["credit_change"]
+            for rule in rules.REGULAR_QUALIFYING_BONUS_BY_POSITION.values()
+        )
+        self.assertContains(response, f"−{best_discount}</td>")
+        self.assertNotContains(response, "pronostica il pilota")
+
+    def test_rewards_table_is_on_the_right_and_scrolls_on_short_screens(self):
+        html = self.client.get(self.url).content.decode()
+
+        # Same structure as the Grand Prix choice: grid first, table after it
+        self.assertLess(
+            html.index('<div class="lg:col-span-2">'),
+            html.index('<aside class="card lg:sticky lg:top-20">'),
+        )
+        self.assertIn("lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto", html)
+        self.assertIn('<thead class="sticky top-0">', html)
+
+    def test_missed_choice_is_explained(self):
+        response = self.client.get(self.url)
+
+        book = weekend_views.rulebook()
+        last = book["qualifying_last"]
+        self.assertContains(response, f"malus di {last['credit_change']} fantamilioni")
+        self.assertContains(response, f"dalla {book['qualifying_burn_from']}ª volta")
+
+    def test_team_picks_count_this_weekend_too(self):
+        limit = rules.REGULAR_QUALIFYING_MAX_PICKS_PER_TEAM
+        self.assertContains(self.client.get(self.url), f"0 di {limit} usate")
+
+        PlayerQualifyingChoice.objects.create(
+            player=ChampionshipPlayer.objects.get(user=self.user),
+            qualifying=self.regular_qualifying,
+            driver=Driver.objects.get(api_id="drv-smoke-1"),
+        )
+
+        self.assertContains(self.client.get(self.url), f"1 di {limit} usate")
+
+
+@override_settings(STORAGES=TEST_STORAGES)
 class SprintWeekendQualifyingChoiceAccessTests(WeekendPagesFixture, TestCase):
     """#187: dopo il via la qualifica a slot dei weekend sprint porta ai risultati;
     #200: pulsanti «Risultati Qualifiche Sprint» e «Risultati Sprint», le due

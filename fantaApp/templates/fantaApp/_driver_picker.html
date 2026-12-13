@@ -4,15 +4,23 @@ di submit del form che avvolge il partial (posta driver=<id>).
 
 Contesto atteso:
   drivers          Driver ordinati per team__name, number, con gli attributi
-                   annotati dalla view: .is_selected e .locked_reason
+                   annotati dalla view: .is_selected, .locked_reason e
+                   .team_picks (scelte della stagione della sua scuderia)
   picker_locked    true quando la griglia non è selezionabile (scelta già
                    fatta: per cambiarla serve il cestino)
+  max_picks_per_team  (opz.) limite per scuderia: sotto il nome, le scelte
+                   già usate (#379)
+  picker_one_column (opz.) una scuderia per riga anche da lg in su, quando la
+                   griglia sta accanto a un riquadro (#379)
 {% endcomment %}
-<div class="driver-grid{% if picker_locked %} driver-grid-locked{% endif %}">
+<div class="{% if picker_one_column %}grid gap-4{% else %}driver-grid{% endif %}{% if picker_locked %} driver-grid-locked{% endif %}">
   {% regroup drivers by team as team_groups %}
   {% for group in team_groups %}
     <section class="team-group team-{{ group.grouper.short_name|slugify }}">
-      <h3 class="team-group-name">{{ group.grouper.name }}</h3>
+      <h3 class="team-group-name">
+        {{ group.grouper.name }}
+        {% if max_picks_per_team %}<span class="label mt-1 block not-italic">{{ group.list.0.team_picks }} di {{ max_picks_per_team }} usate</span>{% endif %}
+      </h3>
       <div class="team-group-cards">
         {% for driver in group.list %}
           <button type="submit" name="driver" value="{{ driver.id }}" class="driver-pick"

@@ -10,11 +10,16 @@
 
 <h2 class="heading mb-2">{{ weekend.event_name }} · <span class="text-accent">Qualifiche</span></h2>
 
+{% with last=rulebook.qualifying_last %}
 <p class="mb-5 text-muted">
-  <strong class="text-ink">Regole:</strong> pronostica il pilota che farà la pole position.
-  Ogni pilota può essere scelto una sola volta nella stagione, e ogni scuderia
-  al massimo {{ max_picks_per_team }} volte.
+  <strong class="text-ink">Regole:</strong> scegli un pilota. Conta la sua posizione nella griglia di
+  partenza del Gran Premio (penalità incluse): decide i punti qualifica, lo sconto o il malus sui
+  fantamilioni del Gran Premio e il moltiplicatore sui suoi punti. Ogni pilota può essere scelto una
+  sola volta nella stagione, e ogni scuderia al massimo {{ max_picks_per_team }} volte.
+  <strong class="text-ink">Se non scegli:</strong> malus di {{ last.credit_change }} fantamilioni, come l'ultimo in
+  griglia; dalla {{ rulebook.qualifying_burn_from }}ª volta nella stagione, in più, un pilota «bruciato».
 </p>
+{% endwith %}
 
 {# ── Riepilogo della scelta fatta: resta in cima, con il cestino per rifarla ── #}
 {% if existing %}
@@ -48,15 +53,53 @@
   </div>
 {% endif %}
 
-{# ── Griglia piloti: selezionabile solo se non c'è già una scelta ── #}
-{% if picker_locked %}
-  <p class="mb-3 text-muted">Per cambiare pilota cestina prima la scelta qui sopra.</p>
-{% endif %}
+{% comment %}
+  #379: griglia a sinistra e premi per posizione a destra, fissi da lg in su come
+  il riepilogo nella scelta del GP. Su schermi bassi la tabella scorre al suo
+  interno, con l'intestazione ferma. Su mobile il riquadro viene dopo la griglia,
+  chiuso; da lg in su app.js lo apre.
+{% endcomment %}
+<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+  {# ── Griglia piloti: selezionabile solo se non c'è già una scelta ── #}
+  <div class="lg:col-span-2">
+    {% if picker_locked %}
+      <p class="mb-3 text-muted">Per cambiare pilota cestina prima la scelta qui sopra.</p>
+    {% endif %}
 
-<form method="post" data-confirm-submit>
-  {% csrf_token %}
-  {% include "fantaApp/_driver_picker.html" %}
-</form>
+    <form method="post" data-confirm-submit>
+      {% csrf_token %}
+      {% include "fantaApp/_driver_picker.html" with picker_one_column=True %}
+    </form>
+  </div>
+
+  <aside class="card lg:sticky lg:top-20">
+    <details data-open-wide>
+      <summary class="cursor-pointer px-5 py-3 font-bold">Quanto vale ogni posizione</summary>
+      <div class="overflow-x-auto border-t border-line lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto">
+        <table class="table-clean text-sm">
+          <thead class="sticky top-0">
+            <tr>
+              <th>Pos.</th>
+              <th class="!text-right">Punti</th>
+              <th class="!text-right">FM sul GP</th>
+              <th class="!text-right">Molt.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rule in rulebook.regular_qualifying %}
+              <tr>
+                <td class="font-semibold">P{{ rule.position }}</td>
+                <td class="text-right tabular-nums {% if rule.qualifying_points %}font-bold{% else %}text-muted{% endif %}">{{ rule.qualifying_points }}</td>
+                <td class="text-right tabular-nums {% if rule.credit_change > 0 %}text-accent{% elif rule.credit_change < 0 %}text-ok{% else %}text-muted{% endif %}">{% if rule.credit_change > 0 %}+{{ rule.credit_change }}{% elif rule.credit_change < 0 %}−{% widthratio rule.credit_change 1 -1 %}{% else %}—{% endif %}</td>
+                <td class="text-right tabular-nums {% if rule.points_multiplier == 1 %}text-muted{% else %}font-bold{% endif %}">×{{ rule.points_multiplier }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </aside>
+</div>
 
 {% include "fantaApp/_confirm_dialog.html" %}
 {% endblock %}
