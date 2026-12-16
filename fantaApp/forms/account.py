@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth.forms import PasswordChangeForm, SetPasswordForm
 from django.core.exceptions import ValidationError
 from django.utils import translation
 
@@ -44,7 +44,29 @@ class PersonalDataForm(forms.ModelForm):
         return username
 
 
-class ChangePasswordForm(PasswordChangeForm):
+class SetNewPasswordForm(SetPasswordForm):
+    """Account → Security for users who signed up with Google and have no
+    password yet (#363): there is no current password to ask for."""
+
+    error_messages = {"password_mismatch": "Le due password non corrispondono."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["new_password1"].label = "Nuova password"
+        self.fields["new_password1"].help_text = ""
+        self.fields["new_password1"].widget.attrs[
+            "aria-describedby"
+        ] = "id_new_password1_help"
+        self.fields["new_password2"].label = "Ripeti la nuova password"
+
+    def clean_new_password2(self):
+        # Validator messages are translated when created: force Italian, as at
+        # sign-up (#94).
+        with translation.override("it"):
+            return super().clean_new_password2()
+
+
+class ChangePasswordForm(SetNewPasswordForm, PasswordChangeForm):
     """Account → Sicurezza (#98): il PasswordChangeForm di Django con testi in
     italiano. Le regole della password le mostra il template (password_rules)."""
 
@@ -56,15 +78,3 @@ class ChangePasswordForm(PasswordChangeForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["old_password"].label = "Password attuale"
-        self.fields["new_password1"].label = "Nuova password"
-        self.fields["new_password1"].help_text = ""
-        self.fields["new_password1"].widget.attrs[
-            "aria-describedby"
-        ] = "id_new_password1_help"
-        self.fields["new_password2"].label = "Ripeti la nuova password"
-
-    def clean_new_password2(self):
-        # I messaggi dei validatori sono tradotti appena creati: come
-        # all'iscrizione (#94) si forza l'italiano.
-        with translation.override("it"):
-            return super().clean_new_password2()

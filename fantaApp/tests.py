@@ -10081,6 +10081,21 @@ class GoogleSignInTests(TestCase):
 
         self.assertRedirects(response, reverse("login"), fetch_redirect_response=False)
 
+    def test_google_user_sets_a_password(self):
+        user = get_user_model().objects.create_user("mario", "m@example.com")
+        user.set_unusable_password()
+        user.save()
+        self.client.force_login(user)
+
+        self.assertContains(self.client.get(reverse("account_security")), "Imposta una password")
+        self.client.post(
+            reverse("account_security"),
+            {"new_password1": "Rossa-Monza-1950", "new_password2": "Rossa-Monza-1950"},
+        )
+
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("Rossa-Monza-1950"))
+
 
 @override_settings(GOOGLE_CLIENT_ID="client-id")
 class GoogleIdTokenTests(TestCase):
