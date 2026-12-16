@@ -194,4 +194,10 @@ AUTH_USER_MODEL = 'fantaApp.CustomUser'
 
 # Nome della rotta, non il percorso: l'URL reale è /auth/login/ e il valore
 # precedente ('/login/') rispondeva 404 a ogni redirect di @login_required.
-LOGIN_URL = 'login' 
+LOGIN_URL = 'login'
+
+# --- Accesso con Google (#363) ---
+# Client OAuth "Web application" della Google Cloud Console. Senza questi due
+# valori il pulsante "Continua con Google" non compare.
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")

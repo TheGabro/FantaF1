@@ -93,6 +93,27 @@ class CustomUserRegistrationForm(forms.ModelForm):
         return user
 
 
+class GoogleSignupForm(forms.ModelForm):
+    """Sign-up with Google (#363): email and name come from Google, the user
+    only picks the username."""
+
+    class Meta:
+        model = CustomUser
+        fields = ["username"]
+        labels = {"username": "Username"}
+        help_texts = {
+            "username": "È il tuo nome di partenza nei campionati: in ognuno puoi "
+            "sceglierne un altro. Lettere, cifre e @ . + - _, fino a 150 caratteri."
+        }
+        widgets = {
+            "username": forms.TextInput(
+                attrs={"autocomplete": "username", "aria-describedby": "id_username_help"}
+            )
+        }
+
+    clean_username = CustomUserRegistrationForm.clean_username
+
+
 class UsernameOrEmailAuthenticationForm(forms.Form):
     identifier = forms.CharField(
         label="Username o email",
