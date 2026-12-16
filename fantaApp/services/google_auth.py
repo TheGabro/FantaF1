@@ -12,8 +12,10 @@
 
 import re
 import secrets
+import ssl
 from urllib.parse import urlencode
 
+import certifi
 import jwt
 import requests
 from django.conf import settings
@@ -29,7 +31,11 @@ SESSION_STATE = "google_oauth_state"
 SESSION_NONCE = "google_oauth_nonce"
 
 # One client per process: it caches Google's signing keys between requests.
-_jwks_client = jwt.PyJWKClient(JWKS_URL)
+# PyJWKClient uses urllib, which relies on the system certificates (missing in
+# the python.org builds for macOS): use certifi's, like requests does.
+_jwks_client = jwt.PyJWKClient(
+    JWKS_URL, timeout=10, ssl_context=ssl.create_default_context(cafile=certifi.where())
+)
 
 
 class GoogleAuthError(Exception):

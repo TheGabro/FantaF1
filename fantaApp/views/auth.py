@@ -1,3 +1,5 @@
+import logging
+
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.contrib.auth import login as auth_login
@@ -12,6 +14,8 @@ from ..services import google_auth
 GOOGLE_NEXT = "google_next"
 GOOGLE_SIGNUP = "google_signup"
 MODEL_BACKEND = "django.contrib.auth.backends.ModelBackend"
+
+logger = logging.getLogger(__name__)
 
 
 def safe_next_url(request):
@@ -115,6 +119,8 @@ def google_callback(request):
         )
         user = google_auth.find_user(claims)
     except google_auth.GoogleAuthError:
+        # The player only sees "riprova": the cause goes to the server log.
+        logger.warning("Google sign-in failed", exc_info=True)
         messages.error(request, "Accesso con Google non riuscito: riprova.")
         return redirect("login")
 
