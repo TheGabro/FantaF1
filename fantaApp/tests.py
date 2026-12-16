@@ -2121,20 +2121,26 @@ class DashboardStaffBadgeTests(TestCase):
 
     BADGE = '<span class="badge-accent ml-2 align-middle not-italic">'
 
-    def _dashboard(self, user_type):
+    ROLES = {
+        "admin": {"is_staff": True, "is_superuser": True},
+        "staff": {"is_staff": True},
+        "user": {},
+    }
+
+    def _dashboard(self, role):
         user = get_user_model().objects.create_user(
-            username=f"utente-{user_type}",
-            email=f"{user_type}@example.com",
+            username=f"utente-{role}",
+            email=f"{role}@example.com",
             password="pw123456!",
-            user_type=user_type,
+            **self.ROLES[role],
         )
         self.client.force_login(user)
         return self.client.get(reverse("user_dashboard"))
 
     def test_site_staff_has_the_staff_badge(self):
-        for user_type in ("admin", "staff"):
-            with self.subTest(user_type=user_type):
-                response = self._dashboard(user_type)
+        for role in ("admin", "staff"):
+            with self.subTest(role=role):
+                response = self._dashboard(role)
 
                 self.assertContains(response, f"{self.BADGE}Staff</span>")
                 self.assertNotContains(response, f"{self.BADGE}Admin</span>")
