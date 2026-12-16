@@ -11,6 +11,8 @@
     <h1 class="heading mt-1">Crea il tuo account</h1>
     <p class="mt-1 mb-6 text-muted">Un solo account per tutti i campionati a cui ti iscrivi.</p>
 
+    {% include "fantaApp/_google_button.html" %}
+
     {% if form_register.non_field_errors %}
       <div class="mb-4 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 font-semibold text-accent" role="alert">
         {% for error in form_register.non_field_errors %}{{ error }}{% endfor %}

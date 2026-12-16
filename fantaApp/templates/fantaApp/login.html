@@ -19,6 +19,8 @@
     <h1 class="heading mt-1">Accedi</h1>
     <p class="mt-1 mb-6 text-muted">Entra con il tuo username o con l'email dell'account.</p>
 
+    {% include "fantaApp/_google_button.html" %}
+
     {% if form_login.non_field_errors %}
       <div class="mb-4 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 font-semibold text-accent" role="alert">
         {% for error in form_login.non_field_errors %}{{ error }}{% endfor %}

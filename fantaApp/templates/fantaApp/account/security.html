@@ -5,8 +5,14 @@
 
 {% block account_content %}
 <section class="card-pad" aria-labelledby="security-title">
-  <h2 id="security-title" class="section-title">Cambia password</h2>
-  <p class="mt-1 text-muted">Dopo il cambio resti collegato su questo dispositivo.</p>
+  {% if has_password %}
+    <h2 id="security-title" class="section-title">Cambia password</h2>
+    <p class="mt-1 text-muted">Dopo il cambio resti collegato su questo dispositivo.</p>
+  {% else %}
+    {# Iscritti con Google (#363): nessuna password attuale da chiedere. #}
+    <h2 id="security-title" class="section-title">Imposta una password</h2>
+    <p class="mt-1 text-muted">Oggi accedi con Google. Con una password potrai entrare anche con username o email.</p>
+  {% endif %}
 
   {% if form.non_field_errors %}
     <div class="mt-4 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 font-semibold text-accent" role="alert">
@@ -29,7 +35,7 @@
       </div>
     {% endfor %}
     {# Niente «Password dimenticata?» finché non c'è il recupero via email (#105). #}
-    <button type="submit" class="btn-primary">Cambia password</button>
+    <button type="submit" class="btn-primary">{% if has_password %}Cambia password{% else %}Imposta password{% endif %}</button>
   </form>
 </section>
 {% endblock %}
