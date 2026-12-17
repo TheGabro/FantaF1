@@ -75,6 +75,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Costante `MAX_WAITING_ATTEMPTS`.
 
 ### Fixed
+- Crea campionato: il campionato nasce nella stagione giusta. Quando è partito l'ultimo Gran Premio dell'anno (quelli cancellati non contano) la stagione è quella dell'anno dopo. La decide il server a ogni richiesta, non più all'avvio né dal form, che ora la mostra (#394).
 - Iscrizione: le regole della password (lunghezza minima, password comuni, solo numeri, troppo simile ai dati dell'account) vengono applicate davvero; prima erano solo configurate.
 - Accesso: un solo messaggio per utente inesistente e password errata, così la pagina non rivela quali account esistono.
 - `insert_quali_result`: la qualifica sprint viene importata solo da FastF1, senza richiedere la qualifica regular su Jolpica; se i risultati sprint non sono ancora disponibili il comando restituisce il codice 3.

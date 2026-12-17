@@ -23,7 +23,7 @@ Contesto atteso:
       data-create-championship-form data-formset-prefix="{{ formset.prefix }}">
   {% csrf_token %}
   {% if in_dialog %}<input type="hidden" name="from_dialog" value="1">{% endif %}
-  {{ form.year }}
+  <p class="font-semibold">Stagione {{ form.year.value }}</p>
 
   <div class="form-field">
     <label for="{{ form.name.id_for_label }}">Nome del campionato</label>
