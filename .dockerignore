@@ -10,7 +10,7 @@ env/
 
 # Local database and secrets
 db.sqlite3
-.env
+**/.env
 
 # Collected static (rigenerati in build)
 staticfiles/
