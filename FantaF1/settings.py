@@ -22,30 +22,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 # --- Configurazione di base ---
-# Tutti i valori sensibili vengono letti da variabili d'ambiente (.env in locale,
-# dashboard di Render in produzione). Mai hardcodare questi valori nel codice.
+# Tutti i valori sensibili vengono letti da variabili d'ambiente (file .env, in
+# locale e sulla VM). Mai hardcodare questi valori nel codice.
 SECRET_KEY = os.getenv("SECRET_KEY")
 DEBUG = os.getenv("DEBUG", "False") == "True"
 # ALLOWED_HOSTS: lista di domini da cui Django accetta richieste.
-# In locale si imposta in .env (es. 127.0.0.1,localhost).
+# Si imposta in .env (es. 127.0.0.1,localhost in locale, il dominio sulla VM).
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "").split(",") if os.getenv("ALLOWED_HOSTS") else []
-
-# CSRF_TRUSTED_ORIGINS: domini autorizzati a inviare form POST.
-# Viene popolato dinamicamente sotto con il dominio Render.
-CSRF_TRUSTED_ORIGINS = []
 
 # CSRF_FAILURE_VIEW: al posto della pagina 403 di Django (illeggibile per
 # l'utente finale) si rimanda al form con un toast di avviso.
 CSRF_FAILURE_VIEW = 'fantaApp.views.errors.csrf_failure'
-
-# --- Configurazione Render ---
-# Render imposta automaticamente RENDER_EXTERNAL_HOSTNAME con il dominio pubblico
-# del servizio (es. fantaf1.onrender.com). Se presente, lo aggiungiamo ad
-# ALLOWED_HOSTS e CSRF_TRUSTED_ORIGINS cosi' Django accetta le richieste in produzione.
-RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME")
-if RENDER_EXTERNAL_HOSTNAME:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
-    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
 
 # Application definition
 
@@ -166,9 +153,9 @@ STORAGES = {
 }
 
 # --- Sicurezza in produzione ---
-# Questi settings si attivano solo quando DEBUG=False (cioe' in produzione su Render).
-# Render usa un proxy che termina HTTPS prima di passare la richiesta a Django:
-# la connessione tra proxy e Django e' HTTP, ma il proxy aggiunge l'header
+# Questi settings si attivano solo quando DEBUG=False (cioe' sulla VM).
+# Caddy termina HTTPS prima di passare la richiesta a Django: la connessione
+# tra Caddy e Django e' HTTP, ma Caddy aggiunge l'header
 # X-Forwarded-Proto: https. SECURE_PROXY_SSL_HEADER dice a Django di fidarsi
 # di quell'header per sapere se la connessione originale era HTTPS.
 if not DEBUG:
@@ -181,8 +168,7 @@ if not DEBUG:
     # HSTS: dopo la prima visita il browser usa solo HTTPS per questo dominio,
     # anche se si scrive http:// (#294). Si parte da un giorno; dopo una
     # settimana senza problemi si porta a un anno (31536000). Niente
-    # includeSubDomains ne' preload finche' il sito e' su un sottodominio di
-    # onrender.com.
+    # includeSubDomains ne' preload finche' il sito non ha un dominio suo.
     SECURE_HSTS_SECONDS = 86400
 
 # Default primary key field type

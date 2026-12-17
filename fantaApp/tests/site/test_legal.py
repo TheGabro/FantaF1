@@ -15,7 +15,7 @@ class PrivacyPageTests(TestCase):
         self.assertContains(response, "Informativa sulla privacy")
         self.assertContains(response, "contitolari del trattamento")
         self.assertContains(response, f'href="mailto:{CONTACT_EMAIL}"')
-        self.assertContains(response, "17 novembre 2026")
+        self.assertContains(response, "17 dicembre 2026")
         for anchor in ("titolari", "dati", "conservazione", "cookie", "diritti"):
             self.assertContains(response, f'id="{anchor}"')
 

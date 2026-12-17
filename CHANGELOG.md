@@ -4,7 +4,10 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
 ### Removed
+- Render: il sito gira sulla VM Oracle. Via `render.yaml` e la variabile `RENDER_EXTERNAL_HOSTNAME`; il dominio si imposta solo in `ALLOWED_HOSTS`.
 - Dipendenza `fastf1`.
 
 ### Added
@@ -26,6 +29,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Scheda Gestione del campionato, visibile solo ai manager: i giocatori iscritti divisi per lega. Un manager può nominare manager un altro giocatore del campionato o togliergli il ruolo, anche a sé stesso; il campionato resta sempre con almeno un manager. Tutti i manager hanno gli stessi poteri.
 
 ### Changed
+- Pagina privacy: sito e database sono nell'Unione europea (Oracle Cloud a Milano, Neon a Francoforte) e i log durano al massimo 30 giorni (#318).
 - `airflow/.env` non finisce più dentro le immagini Docker: `.dockerignore` esclude i `.env` di tutte le cartelle.
 - Test divisi per area in `fantaApp/tests/` (servizi, sito, account, campionato, weekend), così si lancia solo quella toccata: comandi nel README. `manage.py test` usa SQLite in memoria (`FantaF1/test_settings.py`) e non più il database di `.env`; la suite completa passa da circa 60 a 5 secondi.
 - Utente più snello (#363, migrazione 0060): al posto di `user_type` si usano `is_staff`/`is_superuser` di Django più un nuovo `is_premium`. Tolti i campi doppi o mai usati (`active`, `created_at`, `modified_at`, `deleted_at`, `birthday`) e il manager personalizzato. La migrazione riporta ruoli e disattivazioni sui nuovi campi e all'indietro li ricostruisce.
@@ -162,7 +166,8 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ### Added
 - Prima versione funzionante con le funzionalità base.
 
-[Unreleased]: https://github.com/TheGabro/FantaF1/compare/v0.4.1...develop
+[Unreleased]: https://github.com/TheGabro/FantaF1/compare/v0.5.0...develop
+[0.5.0]: https://github.com/TheGabro/FantaF1/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/TheGabro/FantaF1/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/TheGabro/FantaF1/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/TheGabro/FantaF1/compare/v0.3.0...v0.3.1
