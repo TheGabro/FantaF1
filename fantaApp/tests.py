@@ -1951,7 +1951,6 @@ class CreateChampionshipTests(TestCase):
     def _payload(self, **overrides):
         payload = {
             "name": "Coppa Amici",
-            "year": 2026,
             "leagues-TOTAL_FORMS": "2",
             "leagues-INITIAL_FORMS": "0",
             "leagues-MIN_NUM_FORMS": "0",
@@ -2046,12 +2045,57 @@ class CreateChampionshipTests(TestCase):
         )
 
     def test_failed_creation_leaves_nothing_behind(self):
-        Championship.objects.create(name="Coppa Amici", year=2026)
+        Championship.objects.create(name="Coppa Amici", year=timezone.now().year)
 
         self.client.post(reverse("create_championship"), self._payload())
 
         self.assertEqual(Championship.objects.filter(name="Coppa Amici").count(), 1)
         self.assertFalse(ChampionshipPlayer.objects.filter(user=self.user).exists())
+
+    # #394: the server picks the season, next year's once this one is over.
+
+    def _weekend(self, round_number, race_in, **extra):
+        """Weekend of this year's season whose Grand Prix starts `race_in` from now."""
+        circuit, _ = Circuit.objects.get_or_create(
+            api_id="yas_marina",
+            defaults={"name": "Yas Marina", "country": "UAE", "location": "Abu Dhabi"},
+        )
+        return Weekend.objects.create(
+            circuit=circuit,
+            event_name=f"GP {round_number}",
+            round_number=round_number,
+            season=timezone.now().year,
+            race_start=timezone.now() + race_in,
+            **extra,
+        )
+
+    def _created_year(self, **overrides):
+        self.client.post(reverse("create_championship"), self._payload(**overrides))
+        return Championship.objects.get(name="Coppa Amici").year
+
+    def test_current_season_while_the_calendar_is_not_loaded(self):
+        self.assertEqual(self._created_year(), timezone.now().year)
+
+    def test_current_season_until_the_last_gp_starts(self):
+        self._weekend(1, timedelta(days=-7))
+        self._weekend(2, timedelta(days=7))
+
+        self.assertEqual(self._created_year(), timezone.now().year)
+
+    def test_next_season_once_the_last_gp_has_started(self):
+        self._weekend(1, timedelta(days=-7))
+        next_year = timezone.now().year + 1
+
+        response = self.client.get(reverse("create_championship"))
+        self.assertContains(response, f"Stagione {next_year}")
+        # A posted year is ignored
+        self.assertEqual(self._created_year(year=next_year - 1), next_year)
+
+    def test_cancelled_last_gp_does_not_keep_the_season_open(self):
+        self._weekend(1, timedelta(days=-7))
+        self._weekend(2, timedelta(days=7), deleted_at=timezone.now())
+
+        self.assertEqual(self._created_year(), timezone.now().year + 1)
 
     # #157: il form si apre in un pop-up di I miei campionati.
 
@@ -2081,7 +2125,7 @@ class CreateChampionshipTests(TestCase):
         )
 
     def test_dialog_errors_reopen_the_dialog_on_the_dashboard(self):
-        Championship.objects.create(name="Coppa Amici", year=2026)
+        Championship.objects.create(name="Coppa Amici", year=timezone.now().year)
 
         response = self.client.post(
             reverse("create_championship"), self._payload(from_dialog="1")
@@ -2095,11 +2139,11 @@ class CreateChampionshipTests(TestCase):
         # Un solo messaggio, il nostro: niente doppione del vincolo del modello.
         self.assertEqual(
             response.context["create_form"].non_field_errors(),
-            ["Questo nome per il campionato è già in uso quest'anno"],
+            ["Questo nome per il campionato è già in uso in questa stagione"],
         )
 
     def test_page_errors_stay_on_the_page(self):
-        Championship.objects.create(name="Coppa Amici", year=2026)
+        Championship.objects.create(name="Coppa Amici", year=timezone.now().year)
 
         response = self.client.post(reverse("create_championship"), self._payload())
 
@@ -2242,7 +2286,6 @@ class FormFieldErrorsLinkedTests(TestCase):
             reverse("create_championship"),
             {
                 "name": "",
-                "year": 2026,
                 "leagues-TOTAL_FORMS": "0",
                 "leagues-INITIAL_FORMS": "0",
                 "leagues-MIN_NUM_FORMS": "0",

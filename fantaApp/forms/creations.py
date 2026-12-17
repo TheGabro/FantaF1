@@ -7,9 +7,7 @@ from django.contrib.auth import password_validation
 from django.forms import inlineformset_factory
 from django.utils import translation
 
-from datetime import datetime
-
-CURRENT_YEAR = datetime.now().year
+from ..services.enrollment import new_championship_year
 
 
 def password_rules():
@@ -154,7 +152,8 @@ class UsernameOrEmailAuthenticationForm(forms.Form):
 
 
 class ChampionshipForm(forms.ModelForm):
-    year = forms.IntegerField(widget=forms.HiddenInput(), initial=CURRENT_YEAR)
+    # Disabled: the server decides the season, a posted year is ignored (#394)
+    year = forms.IntegerField(disabled=True, initial=new_championship_year)
 
     join_as_player = forms.BooleanField(
         label="Partecipo anch'io come giocatore",
@@ -194,7 +193,7 @@ class ChampionshipForm(forms.ModelForm):
         # testo, così l'errore compare una volta sola e in italiano (#157).
         error_messages = {
             NON_FIELD_ERRORS: {
-                "unique_together": "Questo nome per il campionato è già in uso quest'anno"
+                "unique_together": "Questo nome per il campionato è già in uso in questa stagione"
             }
         }
 

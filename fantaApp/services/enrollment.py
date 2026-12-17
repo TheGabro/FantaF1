@@ -10,6 +10,7 @@ If the calendar of the year is not loaded yet, the dates are unknown and
 enrollment stays open.
 """
 
+from django.db.models import Max
 from django.utils import timezone
 
 from fantaApp.models import Championship, Weekend
@@ -23,6 +24,16 @@ def _first_weekend(year):
         .order_by("round_number")
         .first()
     )
+
+
+def new_championship_year():
+    """Season of a championship created now: the next one once the last
+    Grand Prix of this year has started (#394)."""
+    now = timezone.now()
+    last_race = Weekend.objects.filter(
+        season=now.year, deleted_at__isnull=True
+    ).aggregate(last=Max("race_start"))["last"]
+    return now.year + 1 if last_race and last_race <= now else now.year
 
 
 def enrollment_deadline(year):
