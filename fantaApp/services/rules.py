@@ -3,7 +3,6 @@ Costanti e tabelle di gioco per FantaF1.
 Questo file contiene SOLO le costanti - la logica di calcolo è in bonuses.py e costs.py.
 """
 
-from datetime import timedelta
 from decimal import Decimal
 
 
@@ -15,11 +14,11 @@ SPRINT_RACE_COST_BY_GRID_POSITION = {
     1: 60,
     2: 50,
     3: 40,
-    4: 35,
-    5: 30,
-    6: 25,
-    7: 20,
-    8: 15,
+    4: 30,
+    5: 25,
+    6: 20,
+    7: 15,
+    8: 0,
     9: 0,
     10: 0,
     11: 0,
@@ -109,7 +108,7 @@ QUALIFYING_MULTICHOICE_BONUS_RULES = {
         "points_multiplier": Decimal("1"),
     },
     "q2_pass": {
-        "credit_discount": 30,
+        "credit_discount": 20,
         "qualifying_points": 500,
         "points_multiplier": Decimal("1.2"),
     },
@@ -131,11 +130,6 @@ MULTI_CHOICE_SLOT_SIZES = {
 # within these positions (22 drivers: Q1 and Q2 knock out 6 each)
 GRID_Q1_PASS_MAX_POSITION = 16
 GRID_Q2_PASS_MAX_POSITION = 10
-
-# Sprint Qualifying (Friday shootout, 22 drivers): each pick must NOT pass the
-# cut of its session. SQ1 hit = out of the top 16 (P17-P22), SQ2 = out of the
-# top 10 (P11-P16), SQ3 = out of the top 5 (P6-P10).
-SPRINT_SHOOTOUT_CUTS = {"sq1": 16, "sq2": 10, "sq3": 5}
 
 # ============================================================================
 # Bonus sprint (weekend sprint - qualifica regular)
@@ -188,7 +182,7 @@ REGULAR_QUALIFYING_BONUS_BY_POSITION = {
         "points_multiplier": Decimal("1"),
     },
     19: {
-        "credit_change": 15,
+        "credit_change": 10,
         "qualifying_points": 0,
         "points_multiplier": Decimal("1"),
     },
@@ -285,53 +279,7 @@ REGULAR_QUALIFYING_BONUS_BY_POSITION = {
 }
 
 # ============================================================================
-# Missed regular qualifying choice (D.1.a.2, #153)
-# Always the malus of the last grid position in REGULAR_QUALIFYING_BONUS_BY_POSITION;
-# after GRACE missed choices of the season, also a burned driver
-# ============================================================================
-
-MISSED_QUALIFYING_CHOICE_GRACE = 2
-
-# ============================================================================
 # Limite scelte stesso team (qualifica regular)
 # ============================================================================
 
 REGULAR_QUALIFYING_MAX_PICKS_PER_TEAM = 2
-
-# ============================================================================
-# Missed Grand Prix choice penalty (C.3, #154)
-# From the (GRACE + 1)-th missed choice of the season: -STEP x (n - GRACE) points
-# ============================================================================
-
-MISSED_GP_CHOICE_GRACE = 2
-MISSED_GP_CHOICE_POINTS_STEP = 5
-
-# ============================================================================
-# Magate and sucate (C.2, E.2, #167, #258): Grand Prix only, limits included,
-# penalized Grand Prix included. Tie-breakers of the season standings (#168).
-# ============================================================================
-
-MAGATA_POINTS = 43
-SUCATA_POINTS = 5
-
-# ============================================================================
-# Championship enrollment window (#148)
-# Joining (and sending a join request) closes this long before the first
-# qualifying of the season; managers can still approve pending requests
-# until FP1 of the first weekend.
-# ============================================================================
-
-ENROLLMENT_CLOSES_BEFORE = timedelta(days=7)
-
-# ============================================================================
-# Season budget (G, #161, #341)
-# Every player starts with STARTING_CREDIT; each cancelled Grand Prix takes
-# CANCELLED_GP_CREDIT from the credits still available (even below zero),
-# given back if the Grand Prix is recovered.
-# Once per season a choice may take the balance below zero, down to
-# MIN_CREDIT (the last outbrake); after it no choice may go below zero.
-# ============================================================================
-
-STARTING_CREDIT = 2000
-CANCELLED_GP_CREDIT = 85
-MIN_CREDIT = -30

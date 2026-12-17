@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import ValidationError
 from .models import (
     CustomUser,
     Driver,
@@ -7,7 +8,6 @@ from .models import (
     Circuit,
     Weekend,
     Championship,
-    ChampionshipJoinRequest,
     ChampionshipManager,
     League,
     ChampionshipPlayer,
@@ -26,12 +26,19 @@ from .models import (
 
 @admin.register(CustomUser)
 class CustomUserAdmin(UserAdmin):
-    list_display = ["username", "email", "is_staff", "is_superuser", "is_premium"]
-    list_filter = ["is_staff", "is_superuser", "is_premium", "is_active"]
-    readonly_fields = ["google_sub"]
+    model = CustomUser
+    list_display = ["username", "email", "user_type", "is_staff", "is_superuser"]
+    list_filter = ["user_type", "is_staff", "is_superuser"]
 
     fieldsets = UserAdmin.fieldsets + (
-        ("FantaF1", {"fields": ("is_premium", "google_sub")}),
+        (
+            "Additional information",
+            {"fields": ("user_type", "birthday", "active", "deleted_at")},
+        ),
+    )
+
+    add_fieldsets = UserAdmin.add_fieldsets + (
+        ("Additional information", {"fields": ("user_type",)}),
     )
 
     add_fieldsets = (
@@ -42,7 +49,30 @@ class CustomUserAdmin(UserAdmin):
                 "fields": ("username", "email", "password1", "password2"),
             },
         ),
+        ("Additional information", {"fields": ("user_type",)}),
     )
+
+    def save_model(self, request, obj, form, change):
+        # Impedisce assegnazione non valida di ruolo admin
+        if obj.user_type == CustomUser.UserType.ADMIN and not obj.is_superuser:
+            raise ValidationError(
+                "Un utente con ruolo 'admin' deve avere anche is_superuser=True."
+            )
+
+        # Impedisce assegnazione non valida di ruolo staff
+        if obj.user_type == CustomUser.UserType.STAFF and not obj.is_staff:
+            raise ValidationError(
+                "Un utente con ruolo 'staff' deve avere anche is_staff=True."
+            )
+
+        # Logica automatica per impostare il ruolo coerente
+        if obj.is_superuser:
+            obj.user_type = CustomUser.UserType.ADMIN
+        elif obj.is_staff and obj.user_type == CustomUser.UserType.USER:
+            obj.user_type = CustomUser.UserType.STAFF
+        elif not obj.is_staff and obj.user_type == CustomUser.UserType.STAFF:
+            obj.user_type = CustomUser.UserType.USER
+        obj.save()
 
 
 class LeagueInline(admin.TabularInline):
@@ -262,15 +292,4 @@ class QualifyingAdmin(admin.ModelAdmin):
 
 
 admin.site.register(ChampionshipManager)
-
-
-@admin.register(ChampionshipJoinRequest)
-class ChampionshipJoinRequestAdmin(admin.ModelAdmin):
-    list_display = ["player_name", "user", "championship", "status", "created_at"]
-    list_filter = ["status", "championship__year"]
-    search_fields = ["player_name", "user__username", "championship__name"]
-    # Accepting must go through services.join_requests.approve, which creates
-    # the ChampionshipPlayer: editing the status here would skip it.
-    readonly_fields = ["status"]
-
 admin.site.register(League)

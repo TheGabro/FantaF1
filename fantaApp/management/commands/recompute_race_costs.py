@@ -15,6 +15,8 @@ from fantaApp.services import costs
 from fantaApp.services import player_choices as pc
 from fantaApp.services.player_scoring import compute_player_score_per_race
 
+INITIAL_CREDIT = ChampionshipPlayer._meta.get_field("available_credit").default
+
 
 class Command(BaseCommand):
     """
@@ -39,11 +41,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         season: int = options["season"]
         dry_run: bool = options["dry_run"]
-        players = list(
-            ChampionshipPlayer.objects.filter(championship__year=season).select_related(
-                "championship"
-            )
-        )
+        players = list(ChampionshipPlayer.objects.filter(championship__year=season))
 
         self._check_credits_untouched(players)
         self._recompute_choice_costs(season)
@@ -70,14 +68,13 @@ class Command(BaseCommand):
         )
 
     def _check_credits_untouched(self, players):
-        # Credits are rebuilt as starting credit - applied costs: abort if any
+        # Credits are rebuilt as INITIAL_CREDIT - applied costs: abort if any
         # player's credit was edited by hand, the rebuild would wipe it out
         edited = [
             f"{p.player_name} ({p.championship}): {p.available_credit} + "
-            f"{self._applied_spent(p)} != {p.championship.starting_credit()}"
+            f"{self._applied_spent(p)} != {INITIAL_CREDIT}"
             for p in players
-            if p.available_credit + self._applied_spent(p)
-            != p.championship.starting_credit()
+            if p.available_credit + self._applied_spent(p) != INITIAL_CREDIT
         ]
         if edited:
             raise CommandError(
@@ -148,7 +145,7 @@ class Command(BaseCommand):
     def _rebuild_credits(self, players):
         self.stdout.write(self.style.SUCCESS("=== Credits ==="))
         for player in players:
-            new_credit = player.championship.starting_credit() - self._applied_spent(player)
+            new_credit = INITIAL_CREDIT - self._applied_spent(player)
             style = self.style.WARNING if new_credit < 0 else self.style.SUCCESS
             self.stdout.write(
                 style(

@@ -1,5 +1,4 @@
 {% extends "fantaApp/championship_section_base.html" %}
-{% load countries %}
 
 {% comment %}
   Landing del campionato: il weekend imminente in evidenza con le sue sessioni,
@@ -15,19 +14,16 @@
 {% if next_weekend %}
   <section class="card mb-6">
     <div class="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line px-5 py-4">
-      {% weekend_flag next_weekend.weekend "xl" %}
+      <span class="pos-badge shrink-0 !h-12 !w-12 text-base">R{{ next_weekend.weekend.round_number }}</span>
       <div class="min-w-0 flex-1">
-        <p class="label">Prossimo weekend · Round {{ next_weekend.weekend.round_number }}</p>
-        {# Il nome apre la pagina del weekend (#102), al posto di «Dettaglio weekend →». #}
-        <h2 class="heading truncate">
-          <a href="{% url 'weekend_details' championship.id next_weekend.weekend.id %}?from=play" class="hover:text-accent">{{ next_weekend.weekend.event_name }}</a>
-        </h2>
-        <p class="truncate text-muted">{{ next_weekend.weekend.circuit.name }}</p>
+        <p class="text-xs font-semibold uppercase tracking-wide text-muted">Prossimo weekend</p>
+        <h2 class="truncate text-xl font-black uppercase italic leading-tight">{{ next_weekend.weekend.event_name }}</h2>
+        <p class="truncate text-sm text-muted">{{ next_weekend.weekend.circuit.name }}</p>
       </div>
       {% if next_weekend.weekend.weekend_type == "sprint" %}<span class="badge-warn shrink-0">Sprint</span>{% endif %}
       {% if current_championship_player %}
         {% if next_weekend.pending %}
-          <span class="badge-warn shrink-0">{{ next_weekend.pending }} {% if next_weekend.pending == 1 %}scelta da fare{% else %}scelte da fare{% endif %}</span>
+          <span class="badge-warn shrink-0">{{ next_weekend.pending }} scelt{{ next_weekend.pending|pluralize:"a,e" }} da fare</span>
         {% else %}
           <span class="badge-ok shrink-0">Sei in pari</span>
         {% endif %}
@@ -35,106 +31,60 @@
     </div>
 
     {% if next_weekend.deadline %}
-      <p class="border-b border-line bg-surface-2 px-5 py-2">
-        La prima sessione scatta <strong>{{ next_weekend.deadline|date:"l j F · H:i"|lower }}</strong>,
+      <p class="border-b border-line bg-surface-2 px-5 py-2 text-sm">
+        La prima sessione scatta <strong>{{ next_weekend.deadline|date:"l j F · H:i" }}</strong>,
         fra {{ next_weekend.deadline|timeuntil }}: dopo il via quella scelta si blocca.
       </p>
     {% endif %}
 
-    {% comment %}
-    Ogni sessione con i pulsanti secondo lo stato (#193): «Risultati» dal via,
-    spento se la griglia non c'è ancora o se il giocatore non può più scegliere
-    le gare (#342), altrimenti «Scegli»/«Modifica». Accanto, prima e dopo il
-    via, «Scelte di tutti» (#285, #360): prima del via la pagina mostra quanti
-    hanno scelto, lega per lega. Sotto il nome, lo stesso conteggio come testo
-    (#201, #360): nella propria lega e nel campionato.
-    {% endcomment %}
     <ul class="divide-y divide-line">
-      {% for s in next_weekend.all_sessions %}
+      {% for s in next_weekend.sessions %}
         <li class="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-3">
-          {# Su mobile testo a tutta larghezza, badge e pulsante sulla riga sotto #}
-          <div class="flex min-w-0 basis-full items-start gap-4 sm:flex-1 sm:basis-0">
-            <span class="h-8 w-1.5 shrink-0 rounded-full {% if s.subtype == 'sprint' %}bg-warn{% else %}bg-accent{% endif %}"></span>
-            <div class="min-w-0 flex-1">
-              <h3 class="font-bold">{{ s.label }}</h3>
-              <p class="note">
-                {{ s.start|date:"D j M · H:i"|default:"orario da definire" }}{% if s.grid_missing %} · griglia non ancora disponibile{% endif %}
-              </p>
-              {% if s.locked_reason and not s.has_started %}
-                {# #342: il motivo per cui la gara non si può più scegliere #}
-                <p class="note mt-1">Non puoi più scegliere le gare: {{ s.locked_reason }}. Le qualifiche puoi ancora sceglierle.</p>
-              {% endif %}
-              {% if choice_counts.total %}
-                <p class="note mt-1">
-                  Hanno scelto:
-                  {% if choice_counts.league_size %}
-                    <strong>{{ s.chosen_league }}/{{ choice_counts.league_size }}</strong> nella tua lega ·
-                  {% endif %}
-                  {{ s.chosen_total }}/{{ choice_counts.total }} nel campionato
-                </p>
-                {% if choice_counts.league_size %}
-                  <span class="mt-1 block h-1 w-full max-w-xs overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-                    <span class="block h-full rounded-full bg-ok" style="width: {% widthratio s.chosen_league choice_counts.league_size 100 %}%"></span>
-                  </span>
-                {% endif %}
-              {% endif %}
-            </div>
+          <span class="h-8 w-1.5 shrink-0 rounded-full {% if s.subtype == 'sprint' %}bg-warn{% else %}bg-accent{% endif %}"></span>
+          <div class="min-w-0 flex-1">
+            <h3 class="font-bold">{{ s.label }}</h3>
+            <p class="text-sm text-muted">{{ s.start|date:"D j M · H:i"|default:"orario da definire" }}</p>
           </div>
 
-          {# flex-wrap: su mobile badge e due pulsanti vanno a capo invece di uscire dalla card #}
-          <div class="flex flex-wrap items-center gap-3 max-sm:pl-6 sm:shrink-0">
-            {% if s.has_started %}
-              <span class="badge-muted shrink-0">Scelte chiuse</span>
-            {% elif s.has_choice %}
-              <span class="badge-ok shrink-0">✓ Scelta effettuata</span>
-            {% elif not s.locked_reason %}
-              <span class="badge-muted shrink-0">Da scegliere</span>
-            {% endif %}
+          {% if s.has_choice %}
+            <span class="badge-ok shrink-0">✓ Scelta effettuata</span>
+          {% else %}
+            <span class="badge-muted shrink-0">Da scegliere</span>
+          {% endif %}
 
-            {% if s.has_started %}
-              <a href="{% url s.results_url_name championship.id next_weekend.weekend.id s.event.id %}?from=play" class="btn-secondary shrink-0">Risultati</a>
-            {% elif current_championship_player %}
-              {% if s.locked_reason %}
-                <span class="btn-secondary shrink-0" aria-disabled="true" title="Non puoi più scegliere le gare: {{ s.locked_reason }}">{% if s.has_choice %}Modifica{% else %}Scegli{% endif %}</span>
-              {% elif s.grid_missing %}
-                <span class="btn-secondary shrink-0" aria-disabled="true" title="Griglia non ancora disponibile">Scegli</span>
-              {% else %}
-                <a href="{% url s.url_name championship.id next_weekend.weekend.id s.event.id %}?from=play" class="btn-secondary shrink-0">
-                  {% if s.has_choice %}Modifica{% else %}Scegli{% endif %}
-                </a>
-              {% endif %}
-            {% endif %}
-            {# Scelte di tutti nella stessa sessione, prima e dopo il via (#285, #360), per chi gioca o gestisce il campionato #}
-            {% if s.all_choices_url %}
-              <a href="{{ s.all_choices_url }}" class="btn-secondary shrink-0">Scelte di tutti</a>
-            {% endif %}
-          </div>
+          {% if current_championship_player %}
+            <a href="{% url s.url_name championship.id next_weekend.weekend.id s.event.id %}" class="btn-secondary shrink-0">
+              {% if s.has_choice %}Modifica{% else %}Scegli{% endif %}
+            </a>
+          {% endif %}
         </li>
       {% endfor %}
     </ul>
 
+    <div class="border-t border-line px-5 py-3">
+      <a href="{% url 'weekend_details' championship.id next_weekend.weekend.id %}" class="btn-ghost -ml-2 text-sm">
+        Dettaglio weekend →
+      </a>
+    </div>
   </section>
 
   {% if other_weekends %}
     <section class="card">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div>
-          <h2 class="subheading">Altri weekend già aperti</h2>
-          <p class="text-muted">Puoi portarti avanti: le scelte restano modificabili fino al via di ogni sessione.</p>
+          <h2 class="text-lg font-bold">Altri weekend già aperti</h2>
+          <p class="text-sm text-muted">Puoi portarti avanti: le scelte restano modificabili fino al via di ogni sessione.</p>
         </div>
-        {% if pending_count %}<span class="badge-muted">{{ pending_count }} {% if pending_count == 1 %}scelta aperta{% else %}scelte aperte{% endif %} in tutto</span>{% endif %}
+        {% if pending_count %}<span class="badge-muted">{{ pending_count }} scelt{{ pending_count|pluralize:"a,e" }} aperte in tutto</span>{% endif %}
       </div>
       <ul class="divide-y divide-line">
         {% for item in other_weekends %}
-          <li>
-            {# Tutta la riga apre il weekend (#102), come le card del calendario. #}
-            <a href="{% url 'weekend_details' championship.id item.weekend.id %}?from=play"
-               class="group flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-            {% weekend_flag item.weekend %}
+          <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+            <span class="pos-badge shrink-0">R{{ item.weekend.round_number }}</span>
             <div class="min-w-0 flex-1">
-              <h3 class="truncate font-semibold group-hover:text-accent">{{ item.weekend.event_name }}</h3>
-              <p class="note truncate">
-                {{ item.weekend.circuit.name }}{% if item.deadline %} · dal {{ item.deadline|date:"j M"|lower }}{% endif %}
+              <h3 class="truncate font-semibold">{{ item.weekend.event_name }}</h3>
+              <p class="truncate text-xs text-muted">
+                {{ item.weekend.circuit.name }}{% if item.deadline %} · dal {{ item.deadline|date:"j M" }}{% endif %}
               </p>
             </div>
             {% if item.weekend.weekend_type == "sprint" %}<span class="badge-warn shrink-0">Sprint</span>{% endif %}
@@ -143,7 +93,7 @@
             {% elif current_championship_player %}
               <span class="badge-ok shrink-0">✓</span>
             {% endif %}
-            </a>
+            <a href="{% url 'weekend_details' championship.id item.weekend.id %}" class="btn-ghost shrink-0">Apri →</a>
           </li>
         {% endfor %}
       </ul>

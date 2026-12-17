@@ -1,82 +1,10 @@
 /* FantaF1 design system — sorgente Tailwind v4.
    Build: vedi frontend/README.md (output in fantaApp/static/fantaApp/css/main.css) */
 
-/* source(none): si leggono solo i percorsi di @source, relativi a questo file, così la build
-   dà lo stesso main.css da qualunque cartella venga lanciata (#128). */
-@import "tailwindcss" source(none);
+@import "tailwindcss";
 
 @source "../fantaApp/templates/**/*.html";
 @source "../fantaApp/static/fantaApp/js/**/*.js";
-
-/* Font Titillium Web servito dal sito invece che da Google Fonts (#274): così
-   chi visita non manda il suo indirizzo IP a Google. File di Fontsource 5.1.0
-   (SIL Open Font License, OFL.txt accanto ai font), pesi 400, 600, 700 e 900;
-   i caratteri latini estesi si scaricano solo se la pagina li usa. Il percorso
-   è relativo a main.css (static/fantaApp/css/). */
-@font-face {
-  font-family: "Titillium Web";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../fonts/titillium-web/titillium-web-latin-400-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Titillium Web";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../fonts/titillium-web/titillium-web-latin-ext-400-normal.woff2") format("woff2");
-  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Titillium Web";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("../fonts/titillium-web/titillium-web-latin-600-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Titillium Web";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("../fonts/titillium-web/titillium-web-latin-ext-600-normal.woff2") format("woff2");
-  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Titillium Web";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("../fonts/titillium-web/titillium-web-latin-700-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Titillium Web";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("../fonts/titillium-web/titillium-web-latin-ext-700-normal.woff2") format("woff2");
-  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: "Titillium Web";
-  font-style: normal;
-  font-weight: 900;
-  font-display: swap;
-  src: url("../fonts/titillium-web/titillium-web-latin-900-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Titillium Web";
-  font-style: normal;
-  font-weight: 900;
-  font-display: swap;
-  src: url("../fonts/titillium-web/titillium-web-latin-ext-900-normal.woff2") format("woff2");
-  unicode-range: U+0100-02AF, U+0304, U+0308, U+0329, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
 
 /* Il tema scuro è pilotato da data-theme sull'elemento <html>, non dal media query */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -84,12 +12,8 @@
 /* ── Token semantici: light ─────────────────────────────────────────── */
 :root {
   --bg-base: #f2f3f5;
-  /* #362: niente bianchi accesi. Riquadri e menu in alto in un bianco sporco
-     della stessa tinta fredda dello sfondo, staccati da --shadow-surface. Lo
-     sfondo resta: più scuro porterebbe sotto 4,5:1 i titoli in --warn e il
-     rosso. Sul bianco sporco ogni colore del testo resta ≥4,8:1. */
-  --bg-surface: #f9fafb;
-  --bg-surface-2: #f3f4f6;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f7f8fa;
   --text-ink: #15151e;
   --text-muted: #576273;
   --border-line: #e2e5ea;
@@ -100,15 +24,6 @@
   --ok-soft: #e8f7ee;
   --warn: #b45309;
   --warn-soft: #fdf3e3;
-  /* Pilota scelto nella griglia di partenza (#182): quasi nero nel chiaro */
-  --pick-ring: #15151e;
-  --pick-glow: transparent;
-  /* Badge grigi (#390): bordo netto (≥3,5:1 su ogni sfondo) e testo più scuro,
-     sempre grigi */
-  --badge-muted-ink: #4b5563;
-  --badge-muted-line: #768090;
-  /* #362: ombra leggera di riquadri e menu in alto sullo sfondo */
-  --shadow-surface: 0 1px 2px rgb(21 21 30 / 0.06), 0 2px 8px rgb(21 21 30 / 0.06);
 }
 
 /* ── Token semantici: dark ──────────────────────────────────────────── */
@@ -126,19 +41,6 @@
   --ok-soft: #10301c;
   --warn: #fbbf24;
   --warn-soft: #35270c;
-  /* Nel tema scuro bianco luminoso, con un alone */
-  --pick-ring: #ffffff;
-  --pick-glow: rgb(255 255 255 / 0.35);
-  /* Badge grigi: nel tema scuro come il resto del testo secondario */
-  --badge-muted-ink: var(--text-muted);
-  --badge-muted-line: var(--border-line);
-  /* Badge rossi (#390), valori fissi: con color-mix la build aggiunge un
-     ripiego col rosso pieno su fondo e testo */
-  --badge-accent-bg: #51201e;   /* --accent al 24% su --bg-surface */
-  --badge-accent-ink: #ff8c7e;  /* --accent al 55% col bianco: 5,9:1 sul fondo */
-  --badge-accent-line: #d12a17; /* --accent all'80% su --bg-surface: 3,3:1 sul riquadro */
-  /* Nel tema scuro la stessa ombra di prima (shadow-sm) */
-  --shadow-surface: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
 }
 
 /* ── Mappatura token → utility Tailwind (bg-surface, text-ink, ecc.) ── */
@@ -179,94 +81,36 @@
 .team-mer, .team-mcl, .team-ast, .team-wil,
 .team-rb, .team-sau, .team-haa, .team-cad { --team-ink: #15151e; }
 
-/* Quanto colore scuderia resta nel nome della scuderia, nel tema chiaro (il resto
-   è nero): almeno 4,5:1 sul fondo tinto del pannello anche a 18 px (#293). Le
-   livree scure restano all'82%, le chiare si scuriscono solo quanto serve. */
-.team-mer { --team-name-mix: 50%; }
-.team-sau { --team-name-mix: 55%; }
-.team-wil, .team-haa { --team-name-mix: 58%; }
-.team-mcl, .team-cad { --team-name-mix: 65%; }
-.team-rb  { --team-name-mix: 70%; }
-
 @layer base {
   html { @apply font-sans; }
   body { @apply bg-canvas text-ink antialiased min-h-screen; }
 }
 
 @layer components {
-  /* ── Scala tipografica (#158) ───────────────────────────────────────
-     Unico punto per le dimensioni del testo: le pagine usano questi ruoli
-     invece di scegliere text-sm/text-xs caso per caso.
-       testo normale    16px (text-base, quello del body): nessuna classe
-       .page-title      30px, 36px da sm: titolo della pagina
-       .heading         24px corsivo: titolo di una pagina dentro un campionato
-                        (sotto il nome del campionato) o di una card in evidenza
-       .subheading      18px: titolo dentro una card
-       .section-title   16px maiuscolo: titolo di una sezione della pagina
-       .eyebrow         14px maiuscolo accent: sopratitolo
-       .note            14px muted: note, didascalie, dati secondari
-       .label           12px maiuscolo: etichette di dati e intestazioni di tabella
-     Pulsanti, menu, schede, campi dei form e messaggi stanno a 16px (a 16px i
-     campi evitano anche lo zoom automatico di iOS); badge a 14px. */
-  .page-title { @apply text-3xl font-black uppercase italic leading-tight sm:text-4xl; }
-  .heading { @apply text-2xl font-black uppercase italic leading-tight; }
-  .subheading { @apply text-lg font-bold leading-tight; }
-  .section-title { @apply text-base font-bold uppercase tracking-wide text-muted; }
-  .eyebrow { @apply text-sm font-bold uppercase tracking-[0.2em] text-accent; }
-  .note { @apply text-sm text-muted; }
-  .label { @apply text-xs font-semibold uppercase tracking-wide text-muted; }
-
   /* Bottoni */
   .btn, .btn-primary, .btn-secondary, .btn-ghost {
     @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2
-      text-base font-semibold transition-colors cursor-pointer
+      text-sm font-semibold transition-colors cursor-pointer
       disabled:opacity-50 disabled:cursor-not-allowed;
   }
   /* In dark il fondo resta il rosso profondo: il bianco sul rosso chiaro non regge il contrasto */
   .btn-primary { @apply bg-accent text-white hover:bg-accent-strong dark:bg-accent-strong dark:hover:brightness-90; }
   .btn-secondary { @apply border border-line bg-surface text-ink hover:bg-surface-2; }
   .btn-ghost { @apply text-muted hover:text-ink hover:bg-surface-2; }
-  /* Azione non ancora disponibile (#103): ombreggiata e non cliccabile. Si usa
-     su uno <span> con aria-disabled="true" e il motivo nel title. */
-  .btn[aria-disabled="true"], .btn-primary[aria-disabled="true"],
-  .btn-secondary[aria-disabled="true"], .btn-ghost[aria-disabled="true"] {
-    @apply cursor-not-allowed opacity-50 hover:bg-transparent;
-  }
-
-  /* Voci del menu utente: la sezione aperta ha aria-current="page" (#93, #131) */
-  .nav-link {
-    @apply flex items-center rounded-lg px-3 py-2 text-base font-semibold text-muted transition-colors
-      cursor-pointer hover:bg-surface-2 hover:text-ink;
-  }
-  .nav-link[aria-current="page"] { @apply bg-surface-2 text-ink; }
 
   /* Card */
-  .card, .card-pad { @apply rounded-xl border border-line bg-surface; box-shadow: var(--shadow-surface); }
-  /* Menu in alto: stesso fondo e stessa ombra dei riquadri (#362) */
-  .site-header { box-shadow: var(--shadow-surface); }
+  .card, .card-pad { @apply rounded-xl border border-line bg-surface shadow-sm; }
   .card-pad { @apply p-5; }
 
   /* Badge */
-  .badge, .badge-ok, .badge-warn, .badge-accent, .badge-muted, .badge-count {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold;
+  .badge, .badge-ok, .badge-warn, .badge-accent, .badge-muted {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
   }
   .badge-ok { @apply bg-ok-soft text-ok; }
   .badge-warn { @apply bg-warn-soft text-warn; }
   /* Nel tema chiaro il rosso pieno su fondo rosato non regge il contrasto: si usa la variante strong */
-  .badge-accent { @apply bg-accent-soft text-accent-strong; }
-  /* Nel tema scuro il fondo rosato spariva sul riquadro (#390): fondo più
-     chiaro, testo rosso schiarito e bordo rosso come anello interno, così le
-     dimensioni del badge non cambiano. */
-  [data-theme="dark"] .badge-accent {
-    background: var(--badge-accent-bg);
-    color: var(--badge-accent-ink);
-    box-shadow: inset 0 0 0 1px var(--badge-accent-line);
-  }
-  .badge-muted { @apply border bg-surface-2; color: var(--badge-muted-ink); border-color: var(--badge-muted-line); }
-  /* Scelte da fare sulla scheda «Gioca» (#390): badge pieno, che si stacca
-     dalla barra; sulla scheda attiva, rossa, bianco con testo rosso. */
-  .badge-count { @apply bg-warn text-white dark:text-canvas; }
-  .championship-tab-active .badge-count { @apply bg-white text-accent-strong; }
+  .badge-accent { @apply bg-accent-soft text-accent-strong dark:text-accent; }
+  .badge-muted { @apply bg-surface-2 text-muted border border-line; }
 
   /* Barra colore scuderia (da usare con .team-xxx) */
   .team-bar { background: var(--team, #9ca3af); @apply w-1 self-stretch rounded-full shrink-0; }
@@ -276,69 +120,34 @@
   }
 
   /* Tabelle */
-  .table-clean { @apply w-full border-collapse text-base; }
+  .table-clean { @apply w-full border-collapse text-sm; }
   .table-clean th { @apply px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted bg-surface-2 border-b border-line; }
   .table-clean td { @apply px-3 py-2.5 border-b border-line; }
   .table-clean tbody tr:last-child td { @apply border-b-0; }
-  /* Righe con dettaglio espandibile (#208): un <tbody class="expandable"> per
-     riga, col dettaglio subito sotto (expand-rows.js lo apre e chiude). La riga
-     resta attaccata al suo dettaglio; il bordo separa un tbody dal successivo. */
-  .table-clean tbody.expandable tr:last-child td { @apply border-b; }
-  .table-clean tbody.expandable:last-child tr:last-child td { @apply border-b-0; }
-  .table-clean tbody.expandable tr:has(+ .expandable-detail:not([hidden])) td { @apply border-b-0; }
-  .table-clean .expandable-detail td { @apply pt-0; }
-  .expand-toggle {
-    @apply -ml-1 mr-1 inline-flex size-6 cursor-pointer items-center justify-center rounded
-      align-middle text-muted transition-transform hover:bg-surface-2 hover:text-ink;
-  }
-  .expand-toggle[aria-expanded="true"] { @apply rotate-90; }
 
   /* Campi form (gli input Django non hanno classi: si stilizzano per elemento) */
-  .form-field label { @apply block text-base font-semibold mb-1; }
+  .form-field label { @apply block text-sm font-semibold mb-1; }
   .form-field input[type="text"],
   .form-field input[type="email"],
   .form-field input[type="password"],
   .form-field input[type="number"],
   .form-field select {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink
       focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent;
   }
-  .form-field .errorlist { @apply mt-1 text-sm font-semibold text-accent list-none p-0; }
-  .form-field .helptext { @apply mt-1 block text-sm text-muted; }
-  .form-field ul.helptext { @apply list-disc space-y-0.5 pl-4; }
-  /* Tendina obbligatoria rimasta vuota all'invio (#390) */
-  .form-field select[aria-invalid="true"] { @apply border-accent ring-1 ring-accent; }
-  /* Piloti mancanti di un gruppo di tendine e riepilogo sopra il pulsante (#390) */
-  .slot-missing { @apply mt-1 text-sm font-semibold text-accent; }
-  .slot-summary { @apply mt-5 font-semibold text-accent; }
+  .form-field .errorlist { @apply mt-1 text-xs font-semibold text-accent list-none p-0; }
+  .form-field .helptext { @apply mt-1 block text-xs text-muted; }
 
   /* Toast dei Django messages */
-  .toast { @apply flex items-start gap-3 rounded-xl border border-line bg-surface p-4 text-base shadow-lg; }
+  .toast { @apply flex items-start gap-3 rounded-xl border border-line bg-surface p-4 text-sm shadow-lg; }
   .toast-error { @apply border-accent/40; }
   .toast-success { @apply border-ok/40; }
-  /* «×» di almeno 32×32 px (WCAG 2.5.8 chiede 24): margini negativi perché il
-     toast non diventi più alto */
-  .toast-close {
-    @apply -my-1 -mr-2 inline-flex size-8 shrink-0 items-center justify-center rounded-lg
-      text-2xl leading-none text-muted hover:bg-surface-2 hover:text-ink;
-  }
 
   /* Badge posizione griglia */
-  .pos-badge { @apply inline-flex h-7 w-9 items-center justify-center rounded-md bg-surface-2 border border-line text-sm font-bold; }
-  /* Bandiera del paese del GP al posto del badge del round (#132): stesse
-     larghezze del badge (w-9, w-10…), proporzioni 4:3 delle bandiere. */
-  .flag { @apply inline-block h-auto shrink-0 rounded-md border border-line object-cover; aspect-ratio: 4 / 3; }
+  .pos-badge { @apply inline-flex h-7 w-9 items-center justify-center rounded-md bg-surface-2 border border-line text-xs font-bold; }
 
-  /* Nelle tabelle niente testo rosso per evidenziare (#361): la riga della
-     propria scelta o del proprio username ha un'ombreggiatura rossa leggera.
-     Al 70% verde, arancio e grigio restano ≥4.5:1 anche sul bianco sporco. */
-  .row-selected { @apply bg-accent-soft/70; }
-  /* L'ombreggiatura da sola si vede poco (#390): barra rossa sul bordo sinistro
-     della riga, disegnata nella prima cella perché le colonne non si spostino;
-     prosegue sul dettaglio aperto subito sotto (all_choices/weekend.html). */
-  .row-selected > :first-child,
-  .row-selected + .expandable-detail > :first-child,
-  .table-stats tbody tr.row-me > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  /* Riga pilota selezionata nelle pagine di scelta */
+  .row-selected { @apply bg-accent-soft/50; }
 
   /* Tab di navigazione fra le sezioni della dashboard campionato.
      Barra su fondo surface-2, tab attiva a pillola accent: stesso trattamento
@@ -348,7 +157,7 @@
     @apply flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface-2 p-1;
   }
   .championship-tab {
-    @apply shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-base font-semibold
+    @apply shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold
       text-muted transition-colors hover:bg-surface hover:text-ink;
   }
   .championship-tab-active {
@@ -362,28 +171,9 @@
   .championship-subtabs { @apply flex gap-4 overflow-x-auto border-b border-line px-1; }
   .championship-subtab {
     @apply shrink-0 whitespace-nowrap border-b-2 border-transparent px-1 pb-2 pt-1
-      text-base font-semibold text-muted transition-colors hover:text-ink;
+      text-sm font-semibold text-muted transition-colors hover:text-ink;
   }
   .championship-subtab-active { @apply border-accent text-accent; }
-
-  /* Barra delle sessioni del weekend (#271): stessa pagina, altra sessione.
-     Le schede del campionato in piccolo, così si distingue dal filtro per lega
-     sottolineato che le sta sotto. Le sessioni non raggiungibili sono span con
-     aria-disabled e il motivo nel title. */
-  .session-bar {
-    @apply flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-surface-2 p-1;
-  }
-  .session-bar-item {
-    @apply shrink-0 whitespace-nowrap rounded-md px-3 py-1 text-base font-semibold
-      text-muted transition-colors hover:bg-surface hover:text-ink;
-  }
-  .session-bar-item-active {
-    @apply bg-accent text-white shadow-sm hover:bg-accent hover:text-white
-      dark:bg-accent-strong dark:hover:bg-accent-strong;
-  }
-  .session-bar-item[aria-disabled="true"] {
-    @apply cursor-not-allowed opacity-50 hover:bg-transparent hover:text-muted;
-  }
 
   /* Tabella classifiche: molte colonne numeriche, allineate e leggibili.
      Le colonne numeriche stanno strette sul contenuto; lo spazio in eccesso
@@ -398,7 +188,7 @@
   .table-stats thead tr:last-child th { @apply pt-1 pb-2 border-b border-line; }
   .table-stats td { @apply px-3 py-3 border-b border-line; }
   .table-stats tbody tr:nth-child(even) { @apply bg-surface-2/50; }
-  .table-stats tbody tr.row-me { @apply bg-accent-soft/70; }
+  .table-stats tbody tr.row-me { @apply bg-accent-soft; }
   .table-stats tbody tr:last-child td { @apply border-b-0; }
   .table-stats .num { @apply text-right font-bold tabular-nums whitespace-nowrap; }
   .table-stats .num-soft { @apply text-right tabular-nums whitespace-nowrap text-muted; }
@@ -430,10 +220,10 @@
     .team-group:nth-child(even) .team-group-name { text-align: right; }
     .team-group:nth-child(even) .team-group-cards { justify-content: flex-end; }
   }
-  /* Nel tema chiaro il colore puro non regge il contrasto su fondo tinto:
-     si scurisce restando riconoscibile, di quanto dice --team-name-mix. */
+  /* Nel tema chiaro il colore puro non regge il contrasto su fondo tinto
+     (Haas, Williams, Mercedes): si scurisce restando riconoscibile. */
   .team-group-name {
-    color: color-mix(in srgb, var(--team, #9ca3af) var(--team-name-mix, 82%), #000);
+    color: color-mix(in srgb, var(--team, #9ca3af) 82%, #000);
     @apply text-lg font-black uppercase italic leading-none tracking-wide sm:w-32 sm:shrink-0 sm:text-xl;
   }
   [data-theme="dark"] .team-group-name { color: var(--team, #9ca3af); }
@@ -512,61 +302,6 @@
   /* Scelta già fatta: tutta la griglia si spegne tranne il pilota scelto */
   .driver-grid-locked .driver-card:not(.is-selected) { filter: grayscale(1); opacity: 0.45; }
 
-  /* ── Griglia di partenza (scelta del GP, #182) ─────────────────────
-     Una casella per pilota in ordine di griglia: una colonna su mobile, due
-     sfalsate da tablet in su (le pari partono più indietro, come in pista).
-     Il colore passa da --team, come nella griglia della qualifica. */
-  .start-grid { @apply grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2; }
-  @media (min-width: 48rem) {
-    .start-grid { padding-bottom: 2.75rem; }
-    .start-grid > :nth-child(even) { transform: translateY(2.75rem); }
-  }
-  .grid-slot {
-    border: 1px solid color-mix(in srgb, var(--team, #9ca3af) 40%, transparent);
-    background: color-mix(in srgb, var(--team, #9ca3af) 7%, var(--bg-surface));
-    @apply relative min-w-0 rounded-xl transition;
-  }
-  .grid-pick {
-    appearance: none; background: none; border: 0;
-    @apply flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 pr-3 text-left;
-  }
-  .grid-pick:disabled { @apply cursor-not-allowed; }
-  /* Griglia in sola lettura (risultati, #233): niente bottoni, niente manina */
-  div.grid-pick, span.grid-pupillo { @apply cursor-default; }
-  .grid-slot-pos { @apply w-9 shrink-0 text-center text-lg font-black italic tabular-nums; }
-  .grid-card { @apply block w-20 shrink-0; }
-  .grid-card .driver-card-number { @apply top-1.5 left-2 text-lg; }
-  .grid-card .driver-card-code { @apply bottom-1.5 left-2 text-sm; }
-  .grid-driver-name { @apply block truncate leading-tight; }
-  .grid-driver-last { @apply font-black uppercase; }
-  .grid-costs { @apply mt-1 flex flex-wrap gap-x-3 text-sm text-muted; }
-  .grid-costs strong { @apply font-semibold text-ink tabular-nums; }
-  .grid-note { @apply mt-0.5 block text-sm font-semibold text-muted; }
-  .grid-total { @apply flex shrink-0 flex-col items-end leading-none; }
-  .grid-total-value { @apply text-2xl font-black tabular-nums; }
-  .grid-total-unit { @apply mt-0.5 text-xs font-semibold text-muted; }
-
-  /* Hover e focus accendono la casella nel colore scuderia; il pilota scelto
-     ha un bordo fisso (bianco luminoso nel tema scuro, quasi nero nel chiaro). */
-  .grid-slot:has(button.grid-pick:not(:disabled):hover),
-  .grid-slot:has(button.grid-pick:focus-visible) {
-    box-shadow: 0 0 0 2px var(--team, #9ca3af),
-                0 12px 22px -12px color-mix(in srgb, var(--team, #9ca3af) 80%, transparent);
-  }
-  .grid-slot.is-selected,
-  .grid-slot.is-selected:has(.grid-pick:hover) {
-    box-shadow: 0 0 0 3px var(--pick-ring), 0 0 18px var(--pick-glow);
-  }
-  /* Limite raggiunto o fuori budget */
-  .grid-slot.is-off { filter: grayscale(1); opacity: 0.45; }
-
-  /* Stellina del pupillo, sul bordo della casella scelta */
-  .grid-pupillo {
-    @apply absolute -top-3 right-3 cursor-pointer rounded-full border border-line bg-surface
-      px-2.5 py-0.5 text-sm font-bold text-muted shadow-sm transition-colors hover:text-accent;
-  }
-  .grid-pupillo.is-pupillo { @apply border-accent bg-accent text-white hover:text-white dark:bg-accent-strong; }
-
   /* Dialog di conferma (elemento <dialog> nativo).
      Il margin:auto è obbligatorio: il reset di Tailwind azzera i margini e
      senza di esso il dialog si incolla in alto a sinistra invece di centrarsi. */
@@ -575,13 +310,4 @@
     @apply w-[min(26rem,calc(100vw-2rem))] rounded-xl border border-line bg-surface p-5 text-ink shadow-xl;
   }
   .confirm-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
-
-  /* Dialog con un form (es. «Crea campionato», #157): più largo del dialog di
-     conferma e scorrevole, così i form lunghi restano usabili su mobile. */
-  .form-dialog {
-    margin: auto;
-    @apply max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto
-      rounded-xl border border-line bg-surface p-5 text-ink shadow-xl;
-  }
-  .form-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 }

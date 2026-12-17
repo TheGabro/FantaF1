@@ -1,10 +1,16 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from fantaApp.models import Qualifying, Race, RaceStartingGrid, Weekend
-from fantaApp.services import drivers, player_scoring
-from fantaApp.services.sources.base import ResultsNotAvailable
-from fantaApp.services.sources.openF1Source import QUALIFYING_SESSION, get_starting_grid
+from fantaApp.models import Race, RaceStartingGrid, Weekend
+from fantaApp.services import drivers
+from fantaApp.services.sources.jolpicaSource import ResultsNotAvailable
+from fantaApp.services.sources.openF1Source import get_starting_grid
+
+# OpenF1 ties the grid to the qualifying session of the same race type
+QUALIFYING_SESSION_BY_RACE_TYPE = {
+    "regular": ("Qualifying", "qualifying_start"),
+    "sprint": ("Sprint Qualifying", "sprint_qualifying_start"),
+}
 
 
 class Command(BaseCommand):
@@ -18,7 +24,7 @@ class Command(BaseCommand):
         parser.add_argument("--season", type=int, help="season to call")
         parser.add_argument("--round", type=int, help="round to call")
         parser.add_argument(
-            "--type", type=str, choices=QUALIFYING_SESSION.keys()
+            "--type", type=str, choices=QUALIFYING_SESSION_BY_RACE_TYPE.keys()
         )
         parser.add_argument(
             "--dry-run",  # it's a boolean flag, if present it will roll back at the end
@@ -35,8 +41,7 @@ class Command(BaseCommand):
         weekend = Weekend.objects.get(season=season, round_number=round)
         race = Race.objects.get(weekend=weekend, type=r_type)
 
-        # OpenF1 ties the grid to the qualifying session of the same race type
-        session_name, start_field = QUALIFYING_SESSION[r_type]
+        session_name, start_field = QUALIFYING_SESSION_BY_RACE_TYPE[r_type]
         try:
             grid = get_starting_grid(
                 season, session_name, getattr(weekend, start_field)
@@ -46,9 +51,11 @@ class Command(BaseCommand):
 
         driver_ids = []
         for data in grid:
-            driver = drivers.get_driver_by_number(
-                season=season, number=data["driver_number"]
-            )
+            driver = drivers.find_driver(season=season, number=data["driver_number"])
+            if driver is None:
+                raise CommandError(
+                    f"Driver #{data['driver_number']} not found for season {season}"
+                )
             # update_or_create so a new run refreshes the grid
             RaceStartingGrid.objects.update_or_create(
                 race=race, driver=driver, defaults={"position": data["position"]}
@@ -62,13 +69,6 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(f"• Starting grid imported: {len(driver_ids)} drivers")
         )
-
-        # Qualifying points (∂) follow the Grand Prix grid (#166)
-        if r_type == "regular":
-            saved = player_scoring.compute_player_qualifying_points(
-                qualifying=Qualifying.objects.get(weekend=weekend, type="regular")
-            )
-            self.stdout.write(self.style.SUCCESS(f"• qualifying points saved: {saved}"))
 
         # ------------------------------------------------------------------
         # Commit / Rollback
