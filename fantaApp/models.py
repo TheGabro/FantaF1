@@ -1,83 +1,16 @@
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ObjectDoesNotExist
 import uuid
 
 
-class CustomUserManager(BaseUserManager):
-    def create_user(self, username, email, password=None, **extra_fields):
-        if not username:
-            raise ValueError("The Username must be set")
-
-        if not email:
-            raise ValueError("The Email must be set")
-
-        email = self.normalize_email(email)
-        user_type = extra_fields.get("user_type", "user")
-        extra_fields.setdefault("user_type", user_type)
-
-        if user_type == "admin":
-            extra_fields["is_staff"] = True
-            extra_fields["is_superuser"] = True
-        elif user_type == "staff":
-            extra_fields["is_staff"] = True
-            extra_fields["is_superuser"] = False
-        else:
-            extra_fields["is_staff"] = False
-            extra_fields["is_superuser"] = False
-
-        user = self.model(username=username, email=email, **extra_fields)
-        user.set_password(password)
-        user.save(using=self._db)
-        return user
-
-    def create_superuser(self, username, email=None, password=None, **extra_fields):
-        extra_fields.setdefault("is_staff", True)
-        extra_fields.setdefault("is_superuser", True)
-        extra_fields.setdefault("user_type", "admin")
-
-        if extra_fields.get("is_staff") is not True:
-            raise ValueError("Superuser must have is_staff=True.")
-        if extra_fields.get("is_superuser") is not True:
-            raise ValueError("Superuser must have is_superuser=True.")
-
-        return self.create_user(username, email, password, **extra_fields)
-
-    def create_staffuser(self, username, email=None, password=None, **extra_fields):
-        extra_fields.setdefault("is_staff", True)
-        extra_fields.setdefault("is_superuser", False)
-        extra_fields.setdefault("user_type", "staff")
-        return self.create_user(username, email, password, **extra_fields)
-
-
 class CustomUser(AbstractUser):
-    class UserType(models.TextChoices):
-        USER = "user", "User"
-        PREMIUM = "premium", "Premium"
-        STAFF = "staff", "Staff"
-        ADMIN = "admin", "Admin"
-
-    user_type = models.CharField(
-        max_length=10, choices=UserType.choices, default=UserType.USER
-    )
     email = models.EmailField(unique=True, blank=False, null=False)
-    birthday = models.DateField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    modified_at = models.DateTimeField(null=True, blank=True)
-    deleted_at = models.DateTimeField(null=True, blank=True)
-    active = models.BooleanField(default=True)
-
-    objects = CustomUserManager()
-
-    def is_at_least(self, level: str) -> bool:
-        hierarchy = ["user", "premium", "staff", "admin"]
-        return hierarchy.index(self.user_type) >= hierarchy.index(level)
-
-    def __str__(self):
-        return f"{self.username} ({self.user_type})"
-
-    from django.db import models
+    is_premium = models.BooleanField(default=False)
+    # Stable id of the linked Google account (OIDC "sub" claim). NULL, not "",
+    # for users without Google: unique=True allows many NULLs but one "".
+    google_sub = models.CharField(max_length=255, unique=True, null=True, blank=True)
 
 
 class Driver(models.Model):
@@ -339,7 +272,16 @@ class Championship(models.Model):
     year = models.IntegerField()
     active = models.BooleanField(default=True)
     is_private = models.BooleanField(default=True)
+    # Cancelled Grand Prix already taken from the players' credits (#161)
+    cancelled_gp_applied = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def starting_credit(self):
+        """Credits of a new player: the season budget net of the cancelled GP (#161)."""
+        # Local import: the services package imports the models
+        from fantaApp.services import rules
+
+        return rules.STARTING_CREDIT - rules.CANCELLED_GP_CREDIT * self.cancelled_gp_applied
 
     def clean(self):
         if not self.pk:
@@ -382,7 +324,12 @@ class ChampionshipPlayer(models.Model):
         League, on_delete=models.PROTECT, related_name="participants"
     )
     player_name = models.CharField(max_length=50)
-    available_credit = models.IntegerField(default=2000)
+    # Empty on creation: save() fills it with the championship starting credit
+    available_credit = models.IntegerField(blank=True)
+    # Race whose choice took the balance below zero: the last outbrake, once per season (#341)
+    last_outbrake_race = models.ForeignKey(
+        "Race", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     total_score = models.IntegerField(default=0)
     joined_at = models.DateTimeField(auto_now_add=True)
 
@@ -395,6 +342,11 @@ class ChampionshipPlayer(models.Model):
             .exists()
         ):
             raise ValidationError("Player Name alredy taken in this championship")
+
+    def save(self, *args, **kwargs):
+        if self.available_credit is None:
+            self.available_credit = self.championship.starting_credit()
+        super().save(*args, **kwargs)
 
     class Meta:
         unique_together = [("user", "championship"), ("player_name", "championship")]
@@ -418,6 +370,45 @@ class ChampionshipManager(models.Model):
         return f"{self.user.username} manager of {self.championship.name}"
 
 
+class ChampionshipJoinRequest(models.Model):
+    """A user's request to join a private championship (#75).
+
+    The player only picks a player name; the league is chosen by the manager
+    when approving, so it is not stored here. Create and decide requests
+    through services/join_requests.py, not directly.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        REJECTED = "rejected", "Rejected"
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE)
+    championship = models.ForeignKey(
+        Championship, on_delete=models.CASCADE, related_name="join_requests"
+    )
+    player_name = models.CharField(max_length=50)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            # Only one open request per user and championship; rejected ones
+            # stay as history, so a user can ask again after a rejection.
+            models.UniqueConstraint(
+                fields=["user", "championship"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_join_request",
+            ),
+        ]
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"{self.player_name} ({self.user.username}) → {self.championship.name}: {self.status}"
+
+
 class AbstractPlayerChoice(models.Model):
     """Base comune: tiene traccia di chi sceglie cosa."""
 
@@ -434,6 +425,25 @@ class PlayerQualifyingChoice(AbstractPlayerChoice):
     qualifying = models.ForeignKey(Qualifying, on_delete=models.CASCADE)
 
     class Meta(AbstractPlayerChoice.Meta):
+        unique_together = [("player", "qualifying")]
+
+
+class PlayerQualifyingPenalty(models.Model):
+    """No regular qualifying choice before the start, non-sprint weekend (D.1.a.2, #153)."""
+
+    player = models.ForeignKey(ChampionshipPlayer, on_delete=models.CASCADE)
+    qualifying = models.ForeignKey(Qualifying, on_delete=models.CASCADE)
+    # From the third missed choice: best classified driver still available to the
+    # player, marked as used for the rest of the season without giving its bonus
+    burned_driver = models.ForeignKey(
+        Driver, on_delete=models.PROTECT, null=True, blank=True
+    )
+    # Credits taken from the player right after the qualifying, apart from the
+    # Grand Prix choice: the pupillo and the discounts never offset it
+    credit_charged = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
         unique_together = [("player", "qualifying")]
 
 
@@ -486,6 +496,8 @@ class PlayerRaceResult(models.Model):
     point_multiplier = models.FloatField(default=1.0)
     point_modifier = models.PositiveIntegerField(default=0)
     total_points = models.FloatField()
+    # No Grand Prix choice before the start: penalty result (#154)
+    missed_choice = models.BooleanField(default=False)
     calculated_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -500,6 +512,25 @@ class PlayerRaceResult(models.Model):
         return (
             f"{self.player.player_name} - {self.race.weekend}: {self.total_points} pts"
         )
+
+
+class PlayerQualifyingResult(models.Model):
+    """Qualifying points (∂) of a player for a qualifying (D.1.d, #166).
+
+    Saved when the qualifying results are processed, only for the players who
+    chose: a missed choice is worth 0 ∂ and has no row.
+    """
+
+    player = models.ForeignKey(ChampionshipPlayer, on_delete=models.CASCADE)
+    qualifying = models.ForeignKey(Qualifying, on_delete=models.CASCADE)
+    qualifying_points = models.PositiveIntegerField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("player", "qualifying")]
+
+    def __str__(self):
+        return f"{self.player.player_name} - {self.qualifying}: {self.qualifying_points} ∂"
 
 
 class Status(models.TextChoices):

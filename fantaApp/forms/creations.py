@@ -1,22 +1,56 @@
 from django import forms
 from ..models import CustomUser, Championship, League, ChampionshipPlayer
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.contrib.auth import authenticate
 from django.contrib.auth import get_user_model
+from django.contrib.auth import password_validation
 from django.forms import inlineformset_factory
+from django.utils import translation
 
-from datetime import datetime
+from ..services.enrollment import new_championship_year
 
-CURRENT_YEAR = datetime.now().year
+
+def password_rules():
+    """Regole dei validatori di AUTH_PASSWORD_VALIDATORS, in italiano.
+
+    Il sito gira in inglese e solo i template passano all'italiano (#91), ma
+    questi testi sono tradotti appena chiamati: si forza l'italiano qui. Con il
+    multilingua (#112) "it" diventa la lingua dell'utente.
+    """
+    with translation.override("it"):
+        return password_validation.password_validators_help_texts()
 
 
 class CustomUserRegistrationForm(forms.ModelForm):
-    password = forms.CharField(label="Password", widget=forms.PasswordInput)
-    password2 = forms.CharField(label="Ripeti la password", widget=forms.PasswordInput)
+    password = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    password2 = forms.CharField(
+        label="Ripeti la password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
 
     class Meta:
         model = CustomUser
         fields = ["username", "email"]
+        labels = {"username": "Username", "email": "Email"}
+        help_texts = {
+            "username": "Lo usi per accedere ed è il tuo nome di partenza nei campionati: "
+            "in ognuno puoi sceglierne un altro. Lettere, cifre e @ . + - _, "
+            "fino a 150 caratteri.",
+            "email": "La usi per accedere e, più avanti, per recuperare la password.",
+        }
+        widgets = {
+            "username": forms.TextInput(attrs={"autocomplete": "username"}),
+            "email": forms.EmailInput(attrs={"autocomplete": "email"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Il testo d'aiuto (per la password, le regole) viene letto dagli screen reader.
+        for name in ("username", "email", "password"):
+            self.fields[name].widget.attrs["aria-describedby"] = f"id_{name}_help"
 
     def clean_username(self):
         username = self.cleaned_data.get("username")
@@ -36,19 +70,61 @@ class CustomUserRegistrationForm(forms.ModelForm):
         p2 = cleaned_data.get("password2")
         if p1 and p2 and p1 != p2:
             raise ValidationError("Le due password non corrispondono.")
+        if p1:
+            # Utente provvisorio: serve al controllo "troppo simile a username/email".
+            user = CustomUser(
+                username=cleaned_data.get("username") or "",
+                email=cleaned_data.get("email") or "",
+            )
+            try:
+                with translation.override("it"):
+                    password_validation.validate_password(p1, user)
+            except ValidationError as error:
+                self.add_error("password", error)
+        return cleaned_data
 
     def save(self, commit=True):
         user = super().save(commit=False)
         user.set_password(self.cleaned_data["password"])
-        user.user_type = CustomUser.UserType.USER  # imposta come utente base
         if commit:
             user.save()
         return user
 
 
+class GoogleSignupForm(forms.ModelForm):
+    """Sign-up with Google (#363): email and name come from Google, the user
+    only picks the username."""
+
+    class Meta:
+        model = CustomUser
+        fields = ["username"]
+        labels = {"username": "Username"}
+        help_texts = {
+            "username": "È il tuo nome di partenza nei campionati: in ognuno puoi "
+            "sceglierne un altro. Lettere, cifre e @ . + - _, fino a 150 caratteri."
+        }
+        widgets = {
+            "username": forms.TextInput(
+                attrs={"autocomplete": "username", "aria-describedby": "id_username_help"}
+            )
+        }
+
+    clean_username = CustomUserRegistrationForm.clean_username
+
+
 class UsernameOrEmailAuthenticationForm(forms.Form):
-    identifier = forms.CharField(label="Username o Email")
-    password = forms.CharField(widget=forms.PasswordInput)
+    identifier = forms.CharField(
+        label="Username o email",
+        widget=forms.TextInput(attrs={"autocomplete": "username", "autofocus": True}),
+    )
+    password = forms.CharField(
+        label="Password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+
+    # Un solo messaggio per utente inesistente e password errata: così la pagina
+    # non rivela quali username o email sono registrati.
+    INVALID_LOGIN = "Username, email o password non corretti."
 
     def clean(self):
         cleaned_data = super().clean()
@@ -63,11 +139,11 @@ class UsernameOrEmailAuthenticationForm(forms.Form):
             try:
                 user = UserModel.objects.get(username=identifier)
             except UserModel.DoesNotExist:
-                raise ValidationError("Utente non trovato con questo username o email.")
+                raise ValidationError(self.INVALID_LOGIN)
 
         self.user = authenticate(username=user.username, password=password)
         if self.user is None:
-            raise ValidationError("Password errata.")
+            raise ValidationError(self.INVALID_LOGIN)
 
         return cleaned_data
 
@@ -76,7 +152,8 @@ class UsernameOrEmailAuthenticationForm(forms.Form):
 
 
 class ChampionshipForm(forms.ModelForm):
-    year = forms.IntegerField(widget=forms.HiddenInput(), initial=CURRENT_YEAR)
+    # Disabled: the server decides the season, a posted year is ignored (#394)
+    year = forms.IntegerField(disabled=True, initial=new_championship_year)
 
     join_as_player = forms.BooleanField(
         label="Partecipo anch'io come giocatore",
@@ -88,6 +165,7 @@ class ChampionshipForm(forms.ModelForm):
         max_length=50,
         required=False,
     )
+    
     # Le leghe nascono nella stessa richiesta: al render non esistono ancora e
     # una tendina legata al database è impossibile. Si sceglie per posizione e
     # le opzioni le popola il JavaScript dai nomi lega digitati; la view valida
@@ -101,7 +179,23 @@ class ChampionshipForm(forms.ModelForm):
 
     class Meta:
         model = Championship
-        fields = ["name", "year"]
+        fields = ["name", "year", "is_private"]
+        is_private = {"is_private": "Campionato privato"}
+        help_texts = {
+            "name": "Il nome del campionato, visibile a tutti. Non puoi cambiarlo in seguito"
+            , "is_private": "Se privato, si entra su richiesta: un manager accetta e sceglie la lega. Non puoi cambiarlo in seguito."
+        }
+        labels = {
+            "name": "Nome del campionato",
+            "is_private": "Campionato privato"
+        }
+        # Il vincolo nome + anno sta nel modello (unique_together): qui solo il
+        # testo, così l'errore compare una volta sola e in italiano (#157).
+        error_messages = {
+            NON_FIELD_ERRORS: {
+                "unique_together": "Questo nome per il campionato è già in uso in questa stagione"
+            }
+        }
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -111,12 +205,6 @@ class ChampionshipForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        name = cleaned_data.get("name")
-        year = cleaned_data.get("year")
-        if Championship.objects.filter(name=name, year=year).exists():
-            raise ValidationError(
-                "Questo nome per il campionato è già in uso quest'anno"
-            )
 
         # Nome giocatore lasciato vuoto: si usa lo username. Il campionato è
         # appena nato, quindi nessun altro nome può ancora essere occupato.
@@ -191,3 +279,13 @@ class ChampionshipPlayerForm(forms.ModelForm):
                 "Questo nome giocatore è già stato usato in questo campionato."
             )
         return player_name
+
+
+class JoinRequestForm(forms.Form):
+    """Request to join a private championship (#50, #75): only the player name,
+    the league is chosen by the manager. The checks live in services/join_requests."""
+
+    player_name = forms.CharField(
+        label="Il tuo nome giocatore",
+        max_length=ChampionshipPlayer._meta.get_field("player_name").max_length,
+    )

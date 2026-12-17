@@ -2,74 +2,83 @@
 {% load static %}
 {% load dict_extras %}
 
-{% block title %}{{ weekend.event_name }} · Qualifying — Fanta F1{% endblock %}
+{% block title %}{{ weekend.event_name }} · Qualifiche — Fanta F1{% endblock %}
 
-{% block extra_head %}<script defer src="{% static 'fantaApp/js/select-dedupe.js' %}"></script>{% endblock %}
+{% block extra_head %}
+<script defer src="{% static 'fantaApp/js/select-dedupe.js' %}"></script>
+<script defer src="{% static 'fantaApp/js/slot-count.js' %}"></script>
+{% endblock %}
 
 {% block championship_content %}
-<a href="{% url 'weekend_details' championship.id weekend.id %}" class="btn-ghost mb-4 -ml-2 text-sm">← Eventi del weekend</a>
+{% include "fantaApp/_breadcrumb.html" %}
 
-<h2 class="mb-2 text-2xl font-black uppercase italic">{{ weekend.event_name }} · <span class="text-accent">Qualifying</span></h2>
+<div class="mb-2 flex flex-wrap items-center gap-3">
+  <h2 class="heading">{{ weekend.event_name }} · <span class="text-accent">Qualifiche</span></h2>
+  {# Sessioni già concluse del weekend (#200): ombreggiato finché mancano i risultati #}
+  {# In una nuova scheda (#380): le scelte non salvate restano qui #}
+  {% if sprint_qualifying_results.available %}
+    <a href="{{ sprint_qualifying_results.url }}" target="_blank" rel="noopener" class="btn-secondary !px-3 !py-1.5 text-sm">Risultati Qualifiche Sprint ↗<span class="sr-only"> (si apre in una nuova scheda)</span></a>
+  {% elif sprint_qualifying_results %}
+    <span class="btn-secondary !px-3 !py-1.5 text-sm" aria-disabled="true" title="Risultati delle Qualifiche Sprint non ancora pubblicati">Risultati Qualifiche Sprint</span>
+  {% endif %}
+  {% if sprint_results.available %}
+    <a href="{{ sprint_results.url }}" target="_blank" rel="noopener" class="btn-secondary !px-3 !py-1.5 text-sm">Risultati Sprint ↗<span class="sr-only"> (si apre in una nuova scheda)</span></a>
+  {% elif sprint_results %}
+    <span class="btn-secondary !px-3 !py-1.5 text-sm" aria-disabled="true" title="Risultati della Sprint non ancora pubblicati">Risultati Sprint</span>
+  {% endif %}
+</div>
 
-{% if event_started %}
-  <div class="card-pad mb-5 border-accent/40">
-    <p class="text-sm font-bold text-accent">🏁 Le scelte per questa qualifica sono chiuse.</p>
-  </div>
-{% else %}
-  <p class="mb-5 text-sm text-muted">
-    <strong class="text-ink">Regole:</strong> pronostica i piloti che passeranno il Q1 (fino a 6), quelli che passeranno il Q2 (fino a 5) e la top 3 del Q3.
-    Nessun pilota può comparire più di una volta. I pronostici corretti danno sconti crediti e moltiplicatori punti sul Grand Prix.
-  </p>
-{% endif %}
+<p class="mb-5 text-muted">
+  <strong class="text-ink">Regole:</strong> pronostica esattamente {{ slot_limits.q1_pass }} piloti che passeranno il Q1, {{ slot_limits.q2_pass }} che passeranno il Q2 e la top {{ slot_limits.q3_top3 }} del Q3, in qualsiasi ordine.
+  Nessun pilota può comparire più di una volta. I livelli sono a scaletta: un livello vale solo se
+  tutti i piloti del suo gruppo lo raggiungono, e conta il più alto raggiunto, non la somma.
+</p>
 
-{% if not event_started %}<form method="post">{% csrf_token %}{% endif %}
+<form method="post">{% csrf_token %}
 
 <div class="grid items-start gap-4 md:grid-cols-3">
   {% for code, label in slots %}
+    {% with limit=slot_limits|get_item:code rule=slot_rules|get_item:code %}
     <div class="card-pad">
-      <h3 class="mb-3 text-sm font-bold uppercase tracking-wide">{{ label }}</h3>
+      <div class="flex items-baseline justify-between gap-3">
+        <h3 class="section-title">{{ label }}</h3>
+        {# #380: quanti piloti scelti, aggiornato da slot-count.js #}
+        <span class="note tabular-nums"><span data-slot-count="drivers_{{ code }}">{{ filled|get_item:code }}</span>/{{ limit }}</span>
+      </div>
+      {# #390: quanti piloti mancano dopo un salvataggio incompleto, aggiornato da slot-count.js #}
+      {% with gap=missing|get_item:code %}
+        <p id="missing_{{ code }}" class="slot-missing" data-slot-missing="drivers_{{ code }}" data-slot-round="{{ slot_rounds|get_item:code }}"{% if not gap %} hidden{% endif %}>{% if gap == 1 %}Manca 1 pilota{% elif gap %}Mancano {{ gap }} piloti{% endif %}</p>
+      {% endwith %}
+      <p class="note mt-1 mb-3">
+        {{ rule.label }}: sconto di {{ rule.credit_discount }} FM sul GP · {{ rule.qualifying_points }} punti qualifica{% if rule.points_multiplier != 1 %} · punti del GP ×{{ rule.points_multiplier }}{% endif %}
+      </p>
 
-      {% if event_started %}
-        {% with choices=existing|get_item:code %}
-          {% if choices %}
-            <ul class="space-y-2">
-              {% for choice in choices %}
-                <li class="team-{{ choice.driver.team.short_name|slugify }}">
-                  <span class="team-chip text-sm">{{ choice.driver.first_name }} {{ choice.driver.last_name }}</span>
-                  <span class="ml-1 text-xs text-muted">{{ choice.driver.team.short_name }}</span>
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="text-sm text-muted">Nessun pronostico.</p>
-          {% endif %}
-        {% endwith %}
-      {% else %}
-        {% with choices=existing|get_item:code %}
-          <div class="space-y-2">
-            {% for i in slot_limits|get_item:code|to_range %}
-              {% with selected_choice=choices|get_item:i %}
-                <div class="form-field">
-                  <select name="drivers_{{ code }}" id="drivers_{{ code }}_{{ i }}" data-dedupe>
-                    <option value="">— scegli pilota —</option>
-                    {% for d in drivers %}
-                      <option value="{{ d.id }}" {% if selected_choice and selected_choice.driver_id == d.id %}selected{% endif %}>
-                        {{ d.team.short_name }} · {{ d.first_name }} {{ d.last_name }}
-                      </option>
-                    {% endfor %}
-                  </select>
-                </div>
-              {% endwith %}
-            {% endfor %}
-          </div>
-        {% endwith %}
-      {% endif %}
+      {% with choices=existing|get_item:code %}
+        <div class="space-y-2">
+          {% for i in limit|to_range %}
+            {% with selected_choice=choices|get_item:i %}
+              <div class="form-field">
+                <select name="drivers_{{ code }}" id="drivers_{{ code }}_{{ i }}" data-dedupe required aria-label="{{ label }}, pilota {{ forloop.counter }} di {{ limit }}" aria-describedby="missing_{{ code }}"{% if missing and not selected_choice %} aria-invalid="true"{% endif %}>
+                  <option value="">— scegli pilota —</option>
+                  {% for d in drivers %}
+                    <option value="{{ d.id }}" {% if selected_choice and selected_choice.driver_id == d.id %}selected{% endif %}>
+                      {{ d.team.short_name }} · {{ d.first_name }} {{ d.last_name }}
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+            {% endwith %}
+          {% endfor %}
+        </div>
+      {% endwith %}
     </div>
+    {% endwith %}
   {% endfor %}
 </div>
 
-{% if not event_started %}
-  <button type="submit" class="btn-primary mt-5 w-full sm:w-auto">Salva tutti i pronostici</button>
+{# #390: riepilogo dei piloti mancanti di tutti i turni, scritto da slot-count.js all'invio #}
+<p class="slot-summary" data-slot-summary role="alert" hidden></p>
+
+<button type="submit" class="btn-primary mt-5 w-full sm:w-auto">Salva tutti i pronostici</button>
 </form>
-{% endif %}
 {% endblock %}

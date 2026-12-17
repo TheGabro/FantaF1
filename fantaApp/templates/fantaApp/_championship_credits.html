@@ -1,6 +1,7 @@
 {% comment %}
   Riepilogo crediti del giocatore, in una card a tre celle.
-  Richiede in context: current_championship_player, reserved_credit, spendable_credit.
+  Richiede in context: current_championship_player, reserved_credit, spendable_credit,
+  last_outbrake_used (#342).
 {% endcomment %}
 {% if current_championship_player %}
   <div class="card mb-6">
@@ -17,6 +18,14 @@
         <p class="stat-label">Spendibili ora</p>
         <p class="stat-value text-ok">{{ spendable_credit }}</p>
       </div>
+    </div>
+    {# Ultima staccata (#341, #342): una sola per stagione #}
+    <div class="border-t border-line px-5 py-3">
+      {% if last_outbrake_used %}
+        {% include "fantaApp/_last_outbrake_badge.html" %}
+      {% else %}
+        <p class="text-muted"><span class="font-black uppercase italic tracking-tight text-accent">Ultima staccata</span>: disponibile</p>
+      {% endif %}
     </div>
   </div>
 {% endif %}
