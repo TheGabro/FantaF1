@@ -160,6 +160,21 @@ class SprintRaceChoiceTests(TestCase):
                     )
                     self.assertEqual(bonus[f"{slot}_hit"], expected)
 
+    def test_no_sprint_qualifying_pick_gives_no_bonus(self):
+        """#240: Sprint Qualifying is optional, no pick means no discount and no points."""
+        bonus = bonuses.get_sprint_race_bonus(player=self.player, race=self.sprint_race)
+        self.assertEqual(
+            bonus, {"level": "none", "credit_discount": 0, "points_modifier": 0}
+        )
+
+        # Full price, nothing taken off
+        self.player.available_credit = 100
+        self.player.save(update_fields=["available_credit"])
+        spent = pc.choose_sprint_race_drivers(
+            player=self.player, race=self.sprint_race, drivers=[self.driver_1]
+        )
+        self.assertEqual(spent, costs.get_sprint_race_driver_cost(1))
+
     def test_sprint_race_choice_blocks_when_credit_is_not_enough(self):
         url = reverse(
             "sprint_race_choice",
