@@ -1,0 +1,10 @@
+{% comment %}
+  Pagine di scelta della Sprint e del GP (#342): perché il giocatore non può
+  più scegliere le gare. Griglia e «Salva» li spegne race-choice.js
+  (data-locked). Contesto: race_lock, il motivo ("" se può scegliere).
+{% endcomment %}
+{% if race_lock %}
+  <p class="mb-5 rounded-lg border border-line bg-surface-2 px-4 py-3">
+    <strong>Non puoi più scegliere le gare:</strong> {{ race_lock }}. Le qualifiche puoi ancora sceglierle.
+  </p>
+{% endif %}

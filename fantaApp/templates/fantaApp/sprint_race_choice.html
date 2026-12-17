@@ -1,125 +1,74 @@
 {% extends 'fantaApp/championship_flow_base.html' %}
 {% load static %}
 
-{% block title %}{{ weekend.event_name }} · Sprint Race — Fanta F1{% endblock %}
+{% block title %}{{ weekend.event_name }} · Sprint — Fanta F1{% endblock %}
 
-{% block extra_head %}<script defer src="{% static 'fantaApp/js/race-choice.js' %}"></script>{% endblock %}
+{% block extra_head %}
+<script defer src="{% static 'fantaApp/js/race-choice.js' %}"></script>
+<script defer src="{% static 'fantaApp/js/confirm-submit.js' %}"></script>
+{% endblock %}
 
 {% block championship_content %}
-<a href="{% url 'weekend_details' championship.id weekend.id %}" class="btn-ghost mb-4 -ml-2 text-sm">← Eventi del weekend</a>
+{% include "fantaApp/_breadcrumb.html" %}
 
 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-  <h2 class="text-2xl font-black uppercase italic">{{ weekend.event_name }} · <span class="text-warn">Sprint Race</span></h2>
-  <div class="flex flex-wrap items-center gap-2 text-sm">
-    <span class="badge-muted">Crediti spendibili: <strong class="ml-1">{{ spendable_credit }}</strong></span>
-    {% if reserved_credit %}<span class="badge-warn">{{ reserved_credit }} prenotati su altre Sprint future</span>{% endif %}
+  <div class="flex flex-wrap items-center gap-3">
+    <h2 class="heading">{{ weekend.event_name }} · <span class="text-warn">Sprint</span></h2>
+    {# Sessione già conclusa del weekend (#199): ombreggiato finché mancano i risultati #}
+    {% if sprint_qualifying_results.available %}
+      <a href="{{ sprint_qualifying_results.url }}" class="btn-secondary !px-3 !py-1.5 text-sm">Risultati Qualifiche Sprint</a>
+    {% elif sprint_qualifying_results %}
+      <span class="btn-secondary !px-3 !py-1.5 text-sm" aria-disabled="true" title="Risultati delle Qualifiche Sprint non ancora pubblicati">Risultati Qualifiche Sprint</span>
+    {% endif %}
   </div>
 </div>
 
-{% if event_started %}
-  <div class="card-pad mb-5 border-accent/40">
-    <p class="text-sm font-bold text-accent">🏁 Le scelte per questa Sprint Race sono chiuse.</p>
-    <p class="mt-1 text-sm text-muted">La tua selezione resta visibile in sola lettura.</p>
-  </div>
-{% else %}
-  {% if not grid_available %}
-    <div class="card-pad mb-5 border-warn/40">
-      <p class="text-sm font-bold text-warn">La griglia sprint non è ancora disponibile.</p>
-      <p class="mt-1 text-sm text-muted">
-        Il costo di ogni pilota si calcola sulla sua posizione nella Sprint Qualifying: finché quel
-        risultato non arriva non c'è nessun prezzo da mostrare. Qui sotto trovi comunque i piloti in
-        gara, ma la scelta non si può ancora salvare.
-      </p>
-    </div>
-  {% endif %}
-  <p class="mb-5 text-sm text-muted">
-    <strong class="text-ink">Regole:</strong> scegli 1 pilota. Il costo dipende dalla posizione in griglia
-    e i crediti vengono scalati solo quando la Sprint Race parte.
-  </p>
-{% endif %}
+<p class="mb-5 text-muted">
+  <strong class="text-ink">Regole:</strong> scegli 1 pilota. Il costo dipende dalla posizione in griglia
+  e i fantamilioni vengono scalati solo quando la Sprint parte.
+</p>
 
-{% if selection_open %}<form method="post">{% csrf_token %}{% endif %}
+{% include "fantaApp/_race_lock_note.html" %}
+
+{# #341: race-choice.js turns the confirmation on when the choice uses the last outbrake #}
+<form method="post" data-confirm-submit data-confirm-skip="true">{% csrf_token %}
 
 <div id="race-choice-layout"
      data-max-drivers="1"
      data-has-pupillo="false"
-     data-event-started="{{ event_started|yesno:'true,false' }}"
+     data-qualifying-bonus-credit-discount="{{ sprint_qualifying_bonus.credit_discount|default:0 }}"
      data-spendable-credit="{{ spendable_credit|default:0 }}"
-     class="grid items-start gap-6 lg:grid-cols-3">
+     data-balance="{{ balance|default:0 }}"
+     data-last-outbrake-available="{{ last_outbrake_available|yesno:'true,false' }}"
+     data-locked="{{ race_lock|yesno:'true,false' }}"
+     class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
 
-  <div class="card overflow-x-auto lg:col-span-2">
-    <table class="table-clean min-w-[520px]">
-      <thead>
-        <tr>
-          <th class="w-16 !text-center">Grid</th>
-          <th>Pilota</th>
-          <th class="!text-right">Costo</th>
-          <th class="w-32 !text-center">{% if event_started %}Stato{% else %}Azione{% endif %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for option in driver_options %}
-        <tr data-driver-row
-            data-driver-id="{{ option.driver.id }}"
-            data-driver-name="{{ option.driver.first_name }} {{ option.driver.last_name }}"
-            data-driver-team="{{ option.driver.team.short_name }}"
-            data-driver-team-slug="{{ option.driver.team.short_name|slugify }}"
-            data-driver-grid="{{ option.grid_position|default_if_none:'' }}"
-            data-driver-cost="{{ option.cost|default_if_none:'' }}">
-          <td class="text-center">
-            {% if option.grid_position %}
-              <span class="pos-badge">P{{ option.grid_position }}</span>
-            {% else %}
-              <span class="text-muted">—</span>
-            {% endif %}
-          </td>
-          <td class="team-{{ option.driver.team.short_name|slugify }}">
-            <span class="team-chip">{{ option.driver.first_name }} {{ option.driver.last_name }}</span>
-            <span class="ml-1 text-xs text-muted">{{ option.driver.team.short_name }}</span>
-          </td>
-          <td class="text-right font-black">{{ option.cost|default_if_none:"—" }}</td>
-          <td class="text-center">
-            {% if selection_open %}
-              <button type="button" data-select-driver class="btn-secondary !px-3 !py-1.5 text-xs">Seleziona</button>
-            {% else %}
-              <span data-selected-label class="badge-muted">—</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  {% include "fantaApp/_start_grid.html" %}
 
-  {% if not grid_available %}
-  {# Anteprima: niente pannello di calcolo, non c'è nessun costo da sommare #}
   <aside class="card-pad lg:sticky lg:top-20">
-    <h3 class="text-sm font-bold uppercase tracking-wide">Costo da definire</h3>
-    <p class="mt-2 text-sm text-muted">
-      Il pilota della Sprint Race si sceglie dalla griglia, che è il risultato della Sprint
-      Qualifying del venerdì. Appena viene importata, questa pagina mostra i costi e la selezione
-      si apre.
-    </p>
-    <p class="mt-3 text-sm text-muted">
-      Hai <strong class="text-ink">{{ spendable_credit }}</strong> fantamilioni spendibili.
-    </p>
-  </aside>
-  {% else %}
-  <aside class="card-pad lg:sticky lg:top-20">
-    <h3 class="text-sm font-bold uppercase tracking-wide">La tua scelta</h3>
-    <p class="mt-1 mb-4 text-xs text-muted">
-      {% if event_started %}
-        Selezione in sola lettura.
-      {% else %}
-        Seleziona esattamente 1 pilota dalla griglia per poter salvare.
-      {% endif %}
+    <h3 class="section-title">La tua scelta</h3>
+    <p class="note mt-1 mb-4">
+      Seleziona esattamente 1 pilota dalla griglia per poter salvare.
     </p>
 
     <div id="selected-drivers-list" class="mb-4 grid gap-2"></div>
 
-    <dl class="space-y-1.5 border-t border-line pt-3 text-sm">
-      <div class="flex justify-between"><dt class="text-muted">Piloti selezionati</dt><dd class="font-bold"><span id="selected-count">0</span> / 1</dd></div>
-      <div class="flex justify-between text-base"><dt class="font-bold">Costo totale</dt><dd class="font-black"><span id="selected-total-cost">0</span> cr</dd></div>
+    {# #355: from the credit available to what is left after the choice #}
+    <dl class="space-y-1.5 border-t border-line pt-3">
+      {# #341: the real balance, without the last outbrake margin #}
+      <div class="flex flex-wrap justify-between gap-x-4">
+        <dt class="text-muted">Fantamilioni disponibili</dt>
+        <dd class="font-bold">{{ balance }} FM</dd>
+        {% if reserved_credit %}<dd class="note w-full">Già tolti i {{ reserved_credit }} FM prenotati su gare future.</dd>{% endif %}
+      </div>
+      <div class="flex justify-between"><dt class="text-muted">Costo del pilota</dt><dd class="font-bold"><span id="selected-drivers-cost">0</span> FM</dd></div>
+      <div class="flex justify-between"><dt class="text-muted">Sconto Qualifiche Sprint</dt><dd class="font-bold {% if sprint_qualifying_bonus.credit_discount %}text-ok{% endif %}">{% if sprint_qualifying_bonus.credit_discount %}−{{ sprint_qualifying_bonus.credit_discount }} FM{% else %}—{% endif %}</dd></div>
+      <div class="flex justify-between text-base"><dt class="font-bold">Totale speso</dt><dd class="font-black"><span id="selected-total-cost">0</span> FM</dd></div>
+      <div class="flex flex-wrap justify-between gap-x-4 border-t border-line pt-2">
+        <dt class="font-bold">Rimanenti dopo la scelta</dt>
+        <dd class="font-black"><span id="selected-remaining-credit">{{ balance }}</span> FM</dd>
+        <dd class="note w-full {% if existing_choices.0.credit_applied %}font-semibold text-ok{% endif %}">{% if existing_choices.0.credit_applied %}✓ Fantamilioni già scalati.{% else %}I fantamilioni si scalano alla partenza.{% endif %}</dd>
+      </div>
     </dl>
 
     <div id="selected-drivers-inputs">
@@ -128,18 +77,21 @@
       {% endfor %}
     </div>
 
-    {% if existing_choices %}
-      <p class="mt-3 text-xs {% if existing_choices.0.credit_applied %}font-semibold text-ok{% else %}text-muted{% endif %}">
-        {% if existing_choices.0.credit_applied %}✓ Crediti già scalati.{% else %}Crediti non ancora scalati: verranno addebitati alla partenza.{% endif %}
-      </p>
-    {% endif %}
+    {# #341: shown by race-choice.js when the total goes over the balance, within the limit #}
+    <p id="last-outbrake-note" class="note mt-3" hidden>
+      Puoi usare <span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span>.
+    </p>
+    {# #341: shown by race-choice.js when the total is over what can be spent #}
+    <p id="over-budget-note" class="note mt-3" hidden>
+      <strong class="text-accent">Troppo cara.</strong> Hai {{ balance }} fantamilioni{% if last_outbrake_available %}: con
+      l'<span class="font-black uppercase italic tracking-tight text-accent">ultima staccata</span> puoi scendere al massimo
+      a −{{ last_outbrake_limit }}, cioè spenderne {{ spendable_credit }}{% endif %}.
+    </p>
 
-    {% if selection_open %}
-      <button id="save-selection-button" type="submit" class="btn-primary mt-4 w-full" disabled>Salva scelta</button>
-    {% endif %}
+    <button id="save-selection-button" type="submit" class="btn-primary mt-4 w-full" data-confirm-ok="Usa ultima staccata" data-confirm-highlight="ultima staccata" disabled>Salva scelta</button>
   </aside>
-  {% endif %}
 </div>
 
-{% if selection_open %}</form>{% endif %}
+</form>
+{% include "fantaApp/_confirm_dialog.html" %}
 {% endblock %}

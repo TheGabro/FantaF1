@@ -1,0 +1,71 @@
+{% extends 'fantaApp/all_choices/base.html' %}
+{% load numbers %}
+{% comment %}
+Scelte dei giocatori in una gara (epica #202): Gran Premio (#203) e Sprint (#204).
+Dal via: una riga per giocatore con piloti (★ pupillo nel GP), fantamilioni spesi
+e punti della gara.
+{% endcomment %}
+
+{% block choices_table %}
+  <div class="card overflow-x-auto">
+    <table class="table-clean min-w-[560px]">
+      <thead>
+        <tr>
+          <th><a href="{{ headers.name.url }}" class="hover:text-accent{% if headers.name.active %} text-ink{% endif %}">Giocatore {{ headers.name.arrow }}</a></th>
+          <th><a href="{{ headers.league.url }}" class="hover:text-accent{% if headers.league.active %} text-ink{% endif %}">Lega {{ headers.league.arrow }}</a></th>
+          <th>{% if is_sprint %}Pilota{% else %}Piloti{% endif %}</th>
+          <th class="!text-right"><a href="{{ headers.spent.url }}" class="hover:text-accent{% if headers.spent.active %} text-ink{% endif %}">FM spesi {{ headers.spent.arrow }}</a></th>
+          {% if is_sprint %}
+            <th class="!text-right"><a href="{{ headers.points.url }}" class="hover:text-accent{% if headers.points.active %} text-ink{% endif %}">Punti F1 {{ headers.points.arrow }}</a></th>
+          {% else %}
+            <th class="!text-right">Punti F1</th>
+            <th class="!text-right">Molt.</th>
+            <th class="!text-right"><a href="{{ headers.points.url }}" class="hover:text-accent{% if headers.points.active %} text-ink{% endif %}">Totale {{ headers.points.arrow }}</a></th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+          <tr{% if row.player.id == player.id %} class="row-selected"{% endif %}>
+            <td class="font-semibold">
+              {{ row.player.player_name }}
+              {% if row.player.id == player.id %}<span class="badge-muted ml-1">Tu</span>{% endif %}
+            </td>
+            <td class="text-muted">{{ row.player.league.name }}</td>
+            <td>
+              {% for choice in row.choices %}
+                <span class="team-{{ choice.driver.team.short_name|slugify }}">
+                  <span class="team-chip">{% if choice.is_pupillo %}★ {% endif %}{{ choice.driver.first_name }} {{ choice.driver.last_name }}</span>
+                  <span class="note ml-1">{{ choice.driver.team.short_name }}</span>
+                </span>{% if not forloop.last %}<br />{% endif %}
+              {% empty %}
+                <span class="text-muted">Nessuna scelta</span>
+              {% endfor %}
+            </td>
+            <td class="text-right tabular-nums">{% if row.choices %}{{ row.spent }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+            {% if is_sprint %}
+              <td class="text-right font-black tabular-nums">{% if row.result %}{{ row.points|decimals }}{% else %}<span class="font-normal text-muted">—</span>{% endif %}</td>
+            {% elif row.result %}
+              <td class="text-right tabular-nums">{{ row.result.fia_points }}</td>
+              <td class="text-right tabular-nums">×{{ row.result.point_multiplier|decimals }}</td>
+              <td class="text-right font-black tabular-nums">{{ row.points|decimals }}</td>
+            {% else %}
+              <td class="text-right text-muted">—</td>
+              <td class="text-right text-muted">—</td>
+              <td class="text-right text-muted">—</td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr><td colspan="{% if is_sprint %}5{% else %}7{% endif %}" class="text-muted">Nessun giocatore in questa lega.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="note mt-3">
+    {% if is_sprint %}
+      I punti compaiono quando la Sprint è stata calcolata. Il bonus delle Qualifiche Sprint non è compreso: ha la sua pagina.
+    {% else %}
+      I punti compaiono quando il Gran Premio è stato calcolato. ★ = pupillo.
+    {% endif %}
+  </p>
+{% endblock %}
