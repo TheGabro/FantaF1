@@ -4,10 +4,14 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
 ### Removed
+- Render: il sito gira sulla VM Oracle. Via `render.yaml` e la variabile `RENDER_EXTERNAL_HOSTNAME`; il dominio si imposta solo in `ALLOWED_HOSTS`.
 - Dipendenza `fastf1`.
 
 ### Added
+- Il sito può girare sulla VM accanto ad Airflow: `docker-compose.yaml` per l'app e `deploy/Caddyfile` per dominio e HTTPS. Comandi di rilascio nel README.
 - Accesso e iscrizione al sito con Google (#363): «Continua con Google» su Accedi e Registrati. Chi è nuovo sceglie lo username in un passaggio finale, poi l'account nasce con email, nome e cognome di Google e senza password. Se l'email Google, verificata, è già di un account, Google viene collegato a quell'account. Chi è entrato con Google può impostare una password da Account → Sicurezza. Servono le variabili d'ambiente `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`: senza, il pulsante non compare.
 - Ultima staccata (#341): una volta sola nella stagione una scelta può portare i fantamilioni sotto zero, fino a −30 (`MIN_CREDIT` in `rules.py`). Scatta quando si salva una scelta che porta sotto zero, anche di poco; se la si cambia prima della gara con una che resta sopra zero, l'ultima staccata torna disponibile. Dopo, si sceglie solo finché il saldo è sopra zero e mai sotto: a zero o sotto niente scelte, nemmeno gratuite. Il giocatore ricorda la gara della sua ultima staccata (`ChampionshipPlayer.last_outbrake_race`, migrazione 0059).
 - Gran Premi cancellati (#161): un weekend con `deleted_at` è cancellato. A ogni giocatore della stagione si tolgono 85 fantamilioni per GP cancellato dai fantamilioni rimasti (sempre per intero, anche sotto zero: #341) e tornano se il GP viene recuperato; chi si iscrive dopo parte già dai fantamilioni ridotti. I numeri sono in `rules.py` (`STARTING_CREDIT`, `CANCELLED_GP_CREDIT`) e il campionato ricorda quante cancellazioni ha già applicato, quindi rilanciare non toglie due volte.
@@ -25,6 +29,9 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Scheda Gestione del campionato, visibile solo ai manager: i giocatori iscritti divisi per lega. Un manager può nominare manager un altro giocatore del campionato o togliergli il ruolo, anche a sé stesso; il campionato resta sempre con almeno un manager. Tutti i manager hanno gli stessi poteri.
 
 ### Changed
+- Pagina privacy: sito e database sono nell'Unione europea (Oracle Cloud a Milano, Neon a Francoforte) e i log durano al massimo 30 giorni (#318).
+- `airflow/.env` non finisce più dentro le immagini Docker: `.dockerignore` esclude i `.env` di tutte le cartelle.
+- Test divisi per area in `fantaApp/tests/` (servizi, sito, account, campionato, weekend), così si lancia solo quella toccata: comandi nel README. `manage.py test` usa SQLite in memoria (`FantaF1/test_settings.py`) e non più il database di `.env`; la suite completa passa da circa 60 a 5 secondi.
 - Utente più snello (#363, migrazione 0060): al posto di `user_type` si usano `is_staff`/`is_superuser` di Django più un nuovo `is_premium`. Tolti i campi doppi o mai usati (`active`, `created_at`, `modified_at`, `deleted_at`, `birthday`) e il manager personalizzato. La migrazione riporta ruoli e disattivazioni sui nuovi campi e all'indietro li ricostruisce.
 - Chi non può più scegliere le gare (#342), cioè dopo l'ultima staccata a zero fantamilioni o sotto, oppure sotto −30: in Gioca (Prossimo weekend e pagina del weekend) «Scegli» è spento, con il motivo e il promemoria che le qualifiche si possono ancora scegliere, e quelle gare non contano tra le scelte da fare. Nelle pagine di scelta della Sprint e del GP griglia e «Salva» sono spenti, con lo stesso avviso. Classifiche generale, di lega e sprint e riquadro dei fantamilioni (Gioca, Le mie scelte) mostrano il badge «Ultima staccata usata»; finché non è usata, il riquadro mostra «Ultima staccata: disponibile».
 - Risultati qualifica e Qualifiche Sprint: quando c'è la griglia di partenza la classifica segue la griglia (del GP o della Sprint), penalità incluse, perché è quella che conta nel gioco. La posizione in qualifica resta in una colonna a parte, con un segno per chi è stato penalizzato.
@@ -75,6 +82,8 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Costante `MAX_WAITING_ATTEMPTS`.
 
 ### Fixed
+- Sprint: il bonus delle Qualifiche Sprint ora è a cascata, come da regolamento: SQ2 conta solo con SQ1 indovinato, SQ3 solo con SQ1 e SQ2. Prima bastava SQ3 per avere il bonus massimo. I punti delle Sprint già calcolate e i fantamilioni già scalati non cambiano da soli.
+- Sprint: chi non fa nessun pronostico per le Qualifiche Sprint non riceve più lo sconto di 10 fantamilioni, riservato a chi sceglie ma sbaglia SQ1, come da regolamento. I fantamilioni già scalati non cambiano; una scelta già salvata prende il costo giusto se la si salva di nuovo.
 - Crea campionato: il campionato nasce nella stagione giusta. Quando è partito l'ultimo Gran Premio dell'anno (quelli cancellati non contano) la stagione è quella dell'anno dopo. La decide il server a ogni richiesta, non più all'avvio né dal form, che ora la mostra (#394).
 - Iscrizione: le regole della password (lunghezza minima, password comuni, solo numeri, troppo simile ai dati dell'account) vengono applicate davvero; prima erano solo configurate.
 - Accesso: un solo messaggio per utente inesistente e password errata, così la pagina non rivela quali account esistono.
@@ -157,7 +166,8 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ### Added
 - Prima versione funzionante con le funzionalità base.
 
-[Unreleased]: https://github.com/TheGabro/FantaF1/compare/v0.4.1...develop
+[Unreleased]: https://github.com/TheGabro/FantaF1/compare/v0.5.0...develop
+[0.5.0]: https://github.com/TheGabro/FantaF1/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/TheGabro/FantaF1/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/TheGabro/FantaF1/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/TheGabro/FantaF1/compare/v0.3.0...v0.3.1

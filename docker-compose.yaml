@@ -1,0 +1,13 @@
+# The website on the VM: one checkout per environment, each with its own .env.
+# COMPOSE_PROJECT_NAME, IMAGE_TAG and WEB_PORT keep prod and dev apart, as in airflow/.
+name: fantaf1-web
+
+services:
+  web:
+    build: .
+    image: fantaf1-web:${IMAGE_TAG:-latest}
+    env_file: .env
+    # Local only: Caddy is the public entry point (deploy/Caddyfile)
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8000}:8000"
+    restart: unless-stopped

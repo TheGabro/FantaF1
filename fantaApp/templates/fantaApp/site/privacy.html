@@ -1,9 +1,10 @@
 {% extends "fantaApp/base.html" %}
 {% comment %}
 Informativa privacy (#107), aperta a tutti senza login. Testo della bozza approvata
-il 17/11/2026. Ancora da precisare entro il 1/3/2027: garanzie di Render e Neon per
-il trasferimento negli USA e durata dei log (verifiche del 1/2/2027), cosa resta
-nelle classifiche dopo la cancellazione (#106), regione dei server (#318).
+il 17/11/2026, aggiornata il 17/12/2026 con i server nell'UE (#318). Ancora da precisare
+entro il 1/3/2027: garanzie di Oracle e Neon per gli accessi da fuori UE, cosa resta nelle
+classifiche dopo la cancellazione (#106). I 30 giorni dei log sono impostati sulla VM
+(README, "Preparare la VM").
 A ogni modifica del testo si aggiorna LAST_UPDATED in views/site/privacy.py.
 {% endcomment %}
 
@@ -132,7 +133,7 @@ A ogni modifica del testo si aggiorna LAST_UPDATED in views/site/privacy.py.
         <div>
           <dt class="font-semibold">I fornitori</dt>
           <dd class="text-muted">
-            Render (hosting del sito) e Neon (database) fanno funzionare il sito come responsabili del
+            Oracle (server del sito) e Neon (database) fanno funzionare il sito come responsabili del
             trattamento: trattano i dati solo per nostro conto.
           </dd>
         </div>
@@ -146,11 +147,11 @@ A ogni modifica del testo si aggiorna LAST_UPDATED in views/site/privacy.py.
     <section id="conservazione" class="card-pad scroll-mt-24">
       <h2 class="subheading">Dove sono conservati</h2>
       <p class="mt-2 text-muted">
-        I server di Render e Neon che usiamo si trovano oggi <strong class="text-ink">negli Stati Uniti</strong>.
-        Il trasferimento avviene con le garanzie previste dal GDPR nei loro accordi sul trattamento dei dati:
-        l'adesione all'EU-U.S. Data Privacy Framework o le clausole contrattuali tipo della Commissione
-        europea. Stiamo valutando di spostare i dati in un data center nell'Unione europea: quando succede
-        aggiorniamo questa pagina.
+        I server che usiamo si trovano <strong class="text-ink">nell'Unione europea</strong>: il sito è su
+        Oracle Cloud a Milano, il database è su Neon a Francoforte. I due fornitori fanno parte di gruppi
+        statunitensi: se per assistenza o manutenzione accedessero ai dati da fuori dell'Unione europea,
+        valgono le garanzie previste dal GDPR nei loro accordi sul trattamento dei dati, cioè l'adesione
+        all'EU-U.S. Data Privacy Framework o le clausole contrattuali tipo della Commissione europea.
       </p>
     </section>
 
@@ -167,7 +168,7 @@ A ogni modifica del testo si aggiorna LAST_UPDATED in views/site/privacy.py.
         <div>
           <dt class="font-semibold">Log tecnici</dt>
           <dd class="text-muted">
-            Per un periodo limitato, stabilito dal fornitore dell'hosting, poi si cancellano da soli.
+            Al massimo 30 giorni, poi si cancellano da soli.
           </dd>
         </div>
       </dl>
