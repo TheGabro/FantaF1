@@ -1,114 +1,103 @@
 {% extends "fantaApp/championship_flow_base.html" %}
-{% load countries %}
 
 {% block title %}{{ weekend.event_name }} — Fanta F1{% endblock %}
 
 {% block championship_content %}
-{% include "fantaApp/_breadcrumb.html" %}
-
 <div class="mb-6 flex flex-wrap items-center gap-3">
-  {% weekend_flag weekend "xl" %}
+  <span class="pos-badge !h-12 !w-12 text-base">R{{ weekend.round_number }}</span>
   <div>
-    <h2 class="heading">{{ weekend.event_name }}</h2>
-    <p class="text-muted">
-      Round {{ weekend.round_number }} · {{ weekend.circuit.name }} · {{ weekend.circuit.country|country_it }}
-      {% if weekend.race_start %} · {{ weekend.race_start|date:"j F Y"|lower }}{% endif %}
+    <h2 class="text-2xl font-black uppercase italic leading-tight">{{ weekend.event_name }}</h2>
+    <p class="text-sm text-muted">
+      {{ weekend.circuit.name }} · {{ weekend.circuit.country }}
+      {% if weekend.race_start %} · {{ weekend.race_start|date:"j F Y" }}{% endif %}
     </p>
   </div>
   {% if weekend.weekend_type == "sprint" %}
-    <span class="badge-warn">Weekend sprint</span>
+    <span class="badge-warn">Weekend Sprint</span>
   {% else %}
-    <span class="badge-muted">Weekend classico</span>
+    <span class="badge-muted">Weekend Regular</span>
   {% endif %}
 </div>
 
-{# A destra il riepilogo del weekend, solo per chi gioca o gestisce il campionato (#284) #}
-<div class="grid gap-6 {% if all_choices %}lg:grid-cols-3{% endif %}">
+<div class="grid gap-6 lg:grid-cols-3">
   <!-- Sessioni e scelte -->
-  <section class="{% if all_choices %}lg:col-span-2{% endif %}">
-    <h3 class="mb-3 section-title">Sessioni del weekend</h3>
+  <section class="lg:col-span-2">
+    <h3 class="mb-3 text-sm font-bold uppercase tracking-wide text-muted">Sessioni del weekend</h3>
     <div class="space-y-3">
-      {% for s in sessions %}
-        <div class="card flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
-          {# Su mobile testo a tutta larghezza, badge e pulsante sulla riga sotto (come Prossimo weekend) #}
-          <div class="flex min-w-0 basis-full items-center gap-4 sm:flex-1 sm:basis-0">
-            <span class="h-10 w-1.5 shrink-0 rounded-full {% if s.subtype == 'sprint' %}bg-warn{% else %}bg-accent{% endif %}"></span>
-            <div class="min-w-0 flex-1">
-              <h4 class="font-bold">{{ s.label }}</h4>
-              <p class="note">
-                {{ s.start|date:"D j M · H:i"|default:"orario da definire" }}{% if s.grid_missing %} · griglia non ancora disponibile{% endif %}
-              </p>
-              {% if s.locked_reason and not s.has_started %}
-                {# #342: il motivo per cui la gara non si può più scegliere #}
-                <p class="note mt-1">Non puoi più scegliere le gare: {{ s.locked_reason }}. Le qualifiche puoi ancora sceglierle.</p>
+      {% for ev in events %}
+        <div class="card flex flex-wrap items-center gap-4 p-4">
+          <span class="h-10 w-1.5 rounded-full {% if ev.subtype == 'sprint' %}bg-warn{% else %}bg-accent{% endif %}"></span>
+          <div class="min-w-0 flex-1">
+            <h4 class="font-bold">{{ ev.label }}</h4>
+            <p class="text-xs text-muted">
+              {% if ev.entity == "qualifying" and ev.subtype == "sprint" %}
+                {{ weekend.sprint_qualifying_start|date:"D j M · H:i"|default:"orario da definire" }}
+              {% elif ev.entity == "race" and ev.subtype == "sprint" %}
+                {{ weekend.sprint_start|date:"D j M · H:i"|default:"orario da definire" }}
+              {% elif ev.entity == "qualifying" %}
+                {{ weekend.qualifying_start|date:"D j M · H:i"|default:"orario da definire" }}
+              {% else %}
+                {{ weekend.race_start|date:"D j M · H:i"|default:"orario da definire" }}
               {% endif %}
-            </div>
+            </p>
           </div>
 
-          {# Scelte solo per chi gioca: gli altri finirebbero respinti dalla pagina di scelta. I risultati sono per tutti. #}
-          {# flex-wrap: su mobile badge e due pulsanti vanno a capo invece di uscire dalla card #}
-          {% if player or s.has_started %}
-          <div class="flex flex-wrap items-center gap-3 max-sm:pl-6 sm:shrink-0">
-            {% if player %}
-              {% if s.has_started %}
-                <span class="badge-muted shrink-0">Scelte chiuse</span>
-              {% elif s.has_choice %}
-                <span class="badge-ok shrink-0">✓ Scelta effettuata</span>
-              {% elif not s.locked_reason %}
-                <span class="badge-muted shrink-0">Da scegliere</span>
-              {% endif %}
-            {% endif %}
+          {% if ev.has_choice %}
+            <span class="badge-ok">✓ Scelta effettuata</span>
+          {% else %}
+            <span class="badge-muted">Da scegliere</span>
+          {% endif %}
 
-            {% if s.has_started %}
-              <a href="{% url s.results_url_name championship.id weekend.id s.event.id %}{{ origin_query }}" class="btn-secondary shrink-0">Risultati</a>
-              {# Scelte di tutti nella stessa sessione (#284), per chi gioca o gestisce il campionato #}
-              {% if s.all_choices_url %}
-                <a href="{{ s.all_choices_url }}" class="btn-secondary shrink-0">Scelte di tutti</a>
-              {% endif %}
-            {% elif s.locked_reason %}
-              {# #342: chi non può più scegliere le gare #}
-              <span class="btn-secondary shrink-0" aria-disabled="true" title="Non puoi più scegliere le gare: {{ s.locked_reason }}">{% if s.has_choice %}Modifica{% else %}Scegli{% endif %}</span>
-            {% elif s.grid_missing %}
-              <span class="btn-secondary shrink-0" aria-disabled="true" title="Griglia non ancora disponibile">Scegli</span>
-            {% else %}
-              <a href="{% url s.url_name championship.id weekend.id s.event.id %}{{ origin_query }}" class="btn-secondary shrink-0">
-                {% if s.has_choice %}Modifica{% else %}Scegli{% endif %}
-              </a>
-            {% endif %}
-          </div>
+          {% if ev.entity == "qualifying" and ev.subtype == "sprint" %}
+            <a href="{% url 'sprint_race_qualifying_choice' championship.id weekend.id ev.event_id %}" class="btn-secondary shrink-0">
+              {% if ev.has_choice %}Rivedi{% else %}Scegli{% endif %}
+            </a>
+          {% elif ev.entity == "qualifying" and ev.subtype == "regular" %}
+            <a href="{% url 'race_qualifying_choice' championship.id weekend.id ev.event_id %}" class="btn-secondary shrink-0">
+              {% if ev.has_choice %}Rivedi{% else %}Scegli{% endif %}
+            </a>
+          {% elif ev.entity == "race" and ev.subtype == "sprint" %}
+            <a href="{% url 'sprint_race_choice' championship.id weekend.id ev.event_id %}" class="btn-secondary shrink-0">
+              {% if ev.has_choice %}Rivedi{% else %}Scegli{% endif %}
+            </a>
+          {% elif ev.entity == "race" and ev.subtype == "regular" %}
+            <a href="{% url 'regular_race_choice' championship.id weekend.id ev.event_id %}" class="btn-secondary shrink-0">
+              {% if ev.has_choice %}Rivedi{% else %}Scegli{% endif %}
+            </a>
           {% endif %}
         </div>
       {% empty %}
-        <div class="card-pad text-center text-muted">
+        <div class="card-pad text-center text-sm text-muted">
           Nessuna sessione disponibile per questo weekend (dati non ancora importati).
         </div>
       {% endfor %}
     </div>
   </section>
 
-  {# Riepilogo del weekend (#208, #284): le scelte delle singole sessioni stanno sulle righe a sinistra. #}
-  {% if all_choices %}
+  <!-- Risultati -->
   <aside>
-    <h3 class="mb-3 section-title">Scelte dei giocatori</h3>
-    {% if all_choices.summary_url %}
-      <a href="{{ all_choices.summary_url }}"
-         class="card group block p-4 transition-shadow hover:shadow-md hover:border-accent/50">
-        <span class="flex items-center justify-between gap-3">
-          <span class="font-bold group-hover:text-accent">Riepilogo del weekend</span>
-          <span class="text-muted">→</span>
-        </span>
-        <span class="note mt-1 block">Spesa e punti di tutti, sessione per sessione.</span>
-      </a>
-    {% else %}
-      <div class="card p-4">
-        <p class="flex items-center justify-between gap-3">
-          <span class="font-bold text-muted">Riepilogo del weekend</span>
-          <span class="note">dal via</span>
-        </p>
-        <p class="note mt-1">Spesa e punti di tutti, sessione per sessione.</p>
-      </div>
-    {% endif %}
+    <h3 class="mb-3 text-sm font-bold uppercase tracking-wide text-muted">Risultati ufficiali</h3>
+    <div class="space-y-3">
+      {% for r in results %}
+        {% if r.subtype == "sprint" %}
+          <a href="{% url 'sprint_race_results' championship.id weekend.id r.event_id %}"
+             class="card group flex items-center justify-between gap-3 p-4 transition-shadow hover:shadow-md hover:border-accent/50">
+            <span class="font-bold group-hover:text-accent">{{ r.label }}</span>
+            <span class="text-muted">→</span>
+          </a>
+        {% else %}
+          <a href="{% url 'regular_race_results' championship.id weekend.id r.event_id %}"
+             class="card group flex items-center justify-between gap-3 p-4 transition-shadow hover:shadow-md hover:border-accent/50">
+            <span class="font-bold group-hover:text-accent">{{ r.label }}</span>
+            <span class="text-muted">→</span>
+          </a>
+        {% endif %}
+      {% empty %}
+        <div class="card-pad text-sm text-muted">
+          I risultati compariranno qui una volta conclusi gli eventi in pista.
+        </div>
+      {% endfor %}
+    </div>
   </aside>
-  {% endif %}
 </div>
 {% endblock %}
