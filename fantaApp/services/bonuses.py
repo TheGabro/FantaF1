@@ -118,8 +118,11 @@ def get_sprint_qualifying_bonus(*, player, qualifying=None) -> dict:
         level = "sq2_hit"
     elif sq1_hit:
         level = "sq1_hit"
-    else:
+    elif choice_by_slot:
         level = "made"
+    else:
+        # Sprint Qualifying is optional: no pick, no bonus
+        level = "none"
 
     bonus = get_qualifying_sprint_bonus_rule(level)
     return {

@@ -25,6 +25,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Scheda Gestione del campionato, visibile solo ai manager: i giocatori iscritti divisi per lega. Un manager può nominare manager un altro giocatore del campionato o togliergli il ruolo, anche a sé stesso; il campionato resta sempre con almeno un manager. Tutti i manager hanno gli stessi poteri.
 
 ### Changed
+- Test divisi per area in `fantaApp/tests/` (servizi, sito, account, campionato, weekend), così si lancia solo quella toccata: comandi nel README. `manage.py test` usa SQLite in memoria (`FantaF1/test_settings.py`) e non più il database di `.env`; la suite completa passa da circa 60 a 5 secondi.
 - Utente più snello (#363, migrazione 0060): al posto di `user_type` si usano `is_staff`/`is_superuser` di Django più un nuovo `is_premium`. Tolti i campi doppi o mai usati (`active`, `created_at`, `modified_at`, `deleted_at`, `birthday`) e il manager personalizzato. La migrazione riporta ruoli e disattivazioni sui nuovi campi e all'indietro li ricostruisce.
 - Chi non può più scegliere le gare (#342), cioè dopo l'ultima staccata a zero fantamilioni o sotto, oppure sotto −30: in Gioca (Prossimo weekend e pagina del weekend) «Scegli» è spento, con il motivo e il promemoria che le qualifiche si possono ancora scegliere, e quelle gare non contano tra le scelte da fare. Nelle pagine di scelta della Sprint e del GP griglia e «Salva» sono spenti, con lo stesso avviso. Classifiche generale, di lega e sprint e riquadro dei fantamilioni (Gioca, Le mie scelte) mostrano il badge «Ultima staccata usata»; finché non è usata, il riquadro mostra «Ultima staccata: disponibile».
 - Risultati qualifica e Qualifiche Sprint: quando c'è la griglia di partenza la classifica segue la griglia (del GP o della Sprint), penalità incluse, perché è quella che conta nel gioco. La posizione in qualifica resta in una colonna a parte, con un segno per chi è stato penalizzato.
@@ -75,6 +76,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Costante `MAX_WAITING_ATTEMPTS`.
 
 ### Fixed
+- Sprint: chi non fa nessun pronostico per le Qualifiche Sprint non riceve più lo sconto di 10 fantamilioni, riservato a chi sceglie ma sbaglia SQ1, come da regolamento. I fantamilioni già scalati non cambiano; una scelta già salvata prende il costo giusto se la si salva di nuovo.
 - Crea campionato: il campionato nasce nella stagione giusta. Quando è partito l'ultimo Gran Premio dell'anno (quelli cancellati non contano) la stagione è quella dell'anno dopo. La decide il server a ogni richiesta, non più all'avvio né dal form, che ora la mostra (#394).
 - Iscrizione: le regole della password (lunghezza minima, password comuni, solo numeri, troppo simile ai dati dell'account) vengono applicate davvero; prima erano solo configurate.
 - Accesso: un solo messaggio per utente inesistente e password errata, così la pagina non rivela quali account esistono.

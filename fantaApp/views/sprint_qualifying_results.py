@@ -43,8 +43,7 @@ def _shootout_ticks(level):
 
 def _shootout_pick(player, qualifying):
     """Pronostico dei tre slot, con la posizione in griglia Sprint del pilota
-    scelto e l'esito. None per chi non ha scelto: per lui il servizio dà
-    comunque «made» (#240), quindi la pagina non ne deduce nulla."""
+    scelto e l'esito. None per chi non ha scelto."""
     choices = {
         choice.selection_slot: choice
         for choice in PlayerSprintQualifyingChoice.objects.filter(
