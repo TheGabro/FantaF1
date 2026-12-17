@@ -6,7 +6,12 @@ import sys
 
 def main():
     """Run administrative tasks."""
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'FantaF1.settings')
+    # Tests never use the database in .env; --settings still wins over this.
+    testing = sys.argv[1:2] == ['test']
+    os.environ.setdefault(
+        'DJANGO_SETTINGS_MODULE',
+        'FantaF1.test_settings' if testing else 'FantaF1.settings',
+    )
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:
