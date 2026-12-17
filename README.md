@@ -30,3 +30,25 @@ cd ~/FantaF1-dev && git pull --ff-only
 docker compose up -d --build
 cd airflow && docker compose up -d --build
 ```
+
+### Preparare la VM
+
+Una volta sola. Caddy si installa dal [repository ufficiale](https://caddyserver.com/docs/install#debian-ubuntu-raspbian);
+servono le porte 80 e 443 aperte sia in Oracle (Security List) sia nel firewall della VM.
+
+```bash
+sudo install -m 644 deploy/Caddyfile /etc/caddy/Caddyfile   # da ripetere se il file cambia
+sudo systemctl edit caddy                                   # [Service] e sotto Environment=DOMAIN=<dominio>
+sudo systemctl restart caddy
+```
+
+Quando cambia il dominio si aggiornano `DOMAIN`, `ALLOWED_HOSTS` nei `.env` del sito e gli URI di reindirizzamento del
+client OAuth di Google.
+
+I log con gli indirizzi IP durano al massimo 30 giorni, come promette la pagina privacy:
+
+```bash
+sudo mkdir -p /etc/systemd/journald.conf.d
+printf '[Journal]\nMaxFileSec=1day\nMaxRetentionSec=29day\n' | sudo tee /etc/systemd/journald.conf.d/retention.conf
+sudo systemctl restart systemd-journald
+```
