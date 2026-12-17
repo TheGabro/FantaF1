@@ -143,7 +143,13 @@ class SprintRaceChoiceTests(TestCase):
             "sq2": {10: False, 11: True, 16: True, 17: False},
             "sq3": {5: False, 6: True, 10: True, 11: False},
         }
+        hit_positions = {"sq1": 17, "sq2": 11, "sq3": 6}
         for slot, expected_by_position in cases.items():
+            # Cascade: the other slots are hit, so only this one decides
+            for other_slot, position in hit_positions.items():
+                RaceStartingGrid.objects.filter(
+                    race=self.sprint_race, driver=slots[other_slot]
+                ).update(position=position)
             for position, expected in expected_by_position.items():
                 with self.subTest(slot=slot, position=position):
                     RaceStartingGrid.objects.filter(

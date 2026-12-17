@@ -1,5 +1,4 @@
 from datetime import timedelta
-from unittest import expectedFailure
 
 from django.test import TestCase
 from django.urls import reverse
@@ -312,10 +311,6 @@ class SprintQualifyingResultsTests(PublicChampionshipMixin, WeekendPagesFixture,
         rule = bonuses.get_qualifying_sprint_bonus_rule("sq2_hit")
         self.assertEqual(pick["points_modifier"], rule["points_modifier"])
 
-    # Il servizio valuta ancora i tre slot separatamente (cascata del backend da
-    # fare). Il giorno della correzione questo test diventa un «successo
-    # inatteso» e fallisce: si toglie il decoratore.
-    @expectedFailure
     def test_sq3_without_sq1_hits_nothing(self):
         self._pick(sq1=1, sq2=12, sq3=8)
 
@@ -326,6 +321,19 @@ class SprintQualifyingResultsTests(PublicChampionshipMixin, WeekendPagesFixture,
             pick["ticks"], [("SQ1", False), ("SQ2", False), ("SQ3", False)]
         )
         self.assertEqual(pick["points_modifier"], 0)
+        rule = bonuses.get_qualifying_sprint_bonus_rule("made")
+        self.assertEqual(pick["credit_discount"], rule["credit_discount"])
+
+    def test_sq3_without_sq2_stops_at_sq1(self):
+        self._pick(sq1=18, sq2=2, sq3=8)
+
+        response = self.client.get(self.url)
+
+        pick = response.context["pick"]
+        self.assertEqual(pick["ticks"], [("SQ1", True), ("SQ2", False), ("SQ3", False)])
+        rule = bonuses.get_qualifying_sprint_bonus_rule("sq1_hit")
+        self.assertEqual(pick["points_modifier"], rule["points_modifier"])
+        self.assertEqual(pick["credit_discount"], rule["credit_discount"])
 
     def test_without_the_sprint_grid_the_outcome_waits(self):
         self._pick(sq1=18, sq2=12, sq3=8)

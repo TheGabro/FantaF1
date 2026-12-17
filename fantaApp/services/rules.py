@@ -138,8 +138,8 @@ GRID_Q2_PASS_MAX_POSITION = 10
 SPRINT_SHOOTOUT_CUTS = {"sq1": 16, "sq2": 10, "sq3": 5}
 
 # ============================================================================
-# Bonus sprint (weekend sprint - qualifica regular)
-# Si applica alla gara regular del weekend sprint
+# Sprint bonus (sprint weekend - Sprint Qualifying)
+# Applies to the Sprint race. Levels are a cascade: each one needs the previous.
 # ============================================================================
 
 SPRINT_BONUS_RULES = {
