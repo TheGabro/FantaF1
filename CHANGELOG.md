@@ -76,6 +76,7 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - Costante `MAX_WAITING_ATTEMPTS`.
 
 ### Fixed
+- Sprint: il bonus delle Qualifiche Sprint ora è a cascata, come da regolamento: SQ2 conta solo con SQ1 indovinato, SQ3 solo con SQ1 e SQ2. Prima bastava SQ3 per avere il bonus massimo. I punti delle Sprint già calcolate e i fantamilioni già scalati non cambiano da soli.
 - Sprint: chi non fa nessun pronostico per le Qualifiche Sprint non riceve più lo sconto di 10 fantamilioni, riservato a chi sceglie ma sbaglia SQ1, come da regolamento. I fantamilioni già scalati non cambiano; una scelta già salvata prende il costo giusto se la si salva di nuovo.
 - Crea campionato: il campionato nasce nella stagione giusta. Quando è partito l'ultimo Gran Premio dell'anno (quelli cancellati non contano) la stagione è quella dell'anno dopo. La decide il server a ogni richiesta, non più all'avvio né dal form, che ora la mostra (#394).
 - Iscrizione: le regole della password (lunghezza minima, password comuni, solo numeri, troppo simile ai dati dell'account) vengono applicate davvero; prima erano solo configurate.
