@@ -4,6 +4,10 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 
 ## [Unreleased]
 
+### Added
+- Configurazione di Claude Code nella repo: `CLAUDE.md` con comandi, convenzioni e flusso di lavoro; subagent in `.claude/agents/` (`django-dev`, `airflow-dev`, `test-runner`, `code-reviewer`); `.claude/settings.json` con i permessi che bloccano i comandi che scrivono sul database, la lettura dei `.env`, commit e push senza conferma, e la sandbox, che rende illeggibili i `.env` e blocca le connessioni dirette al database.
+- `FantaF1/test_settings.py` non dipende più dal `.env`: chiave fissa e niente redirect HTTPS, così i test passano anche senza `.env` leggibile.
+
 ## [0.5.0] - 2026-12-17
 
 ### Removed

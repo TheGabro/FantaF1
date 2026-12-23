@@ -1,0 +1,67 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/bin/python manage.py test *)",
+      "Bash(.venv/bin/python manage.py makemigrations * --settings=FantaF1.test_settings)",
+      "Bash(.venv/bin/ruff check *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)"
+    ],
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "Bash(git rebase *)",
+      "Bash(git reset *)",
+      "Bash(gh pr create *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(rsync *)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Edit(**/.env)",
+      "Bash(*manage.py migrate*)",
+      "Bash(*manage.py rollback_event*)",
+      "Bash(*manage.py shell*)",
+      "Bash(*manage.py dbshell*)",
+      "Bash(*manage.py flush*)",
+      "Bash(*manage.py loaddata*)",
+      "Bash(*manage.py createsuperuser*)",
+      "Bash(*manage.py import_*)",
+      "Bash(*manage.py insert_*)",
+      "Bash(*manage.py compute_race_score*)",
+      "Bash(*manage.py consolidate_player_credits*)",
+      "Bash(*manage.py recompute_race_costs*)",
+      "Bash(*manage.py apply_cancelled_gp_credits*)",
+      "Bash(*manage.py sync_*)",
+      "Bash(*manage.py set_seat*)",
+      "Bash(*manage.py mark_event*)",
+      "Bash(*FantaF1/manage.py*)",
+      "Bash(*--settings=FantaF1.settings*)",
+      "Bash(*DJANGO_SETTINGS_MODULE=*)",
+      "Bash(*demo/*.py*)",
+      "Bash(*psql*)",
+      "Bash(docker compose *)",
+      "Bash(docker exec *)",
+      "Bash(*airflow dags *)",
+      "Bash(*airflow tasks *)",
+      "Bash(gh pr merge *)",
+      "Bash(git push --force*)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "*.github.com",
+        "pypi.org",
+        "files.pythonhosted.org"
+      ]
+    }
+  }
+}

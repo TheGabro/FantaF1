@@ -5,6 +5,13 @@ database in DATABASE_URL, no slow password hashing, no collectstatic manifest.
 """
 from FantaF1.settings import *  # noqa: F401,F403
 
+# Without .env (e.g. unreadable in the Claude Code sandbox) settings.py has no
+# SECRET_KEY and turns on the production HTTPS block: tests stay on plain HTTP.
+SECRET_KEY = "test-only-not-a-secret"
+SECURE_SSL_REDIRECT = False
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
