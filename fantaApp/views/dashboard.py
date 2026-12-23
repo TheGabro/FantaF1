@@ -1104,6 +1104,7 @@ def championship_next_weekend(request, championship_id):
         {
             "next_weekend": next_weekend,
             "other_weekends": open_weekends[1:],
+            "choice_notices": pc.pending_choice_notices(current_championship_player),
         }
     )
     return render(request, "fantaApp/championship_next_weekend.html", context)

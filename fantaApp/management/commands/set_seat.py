@@ -2,6 +2,11 @@
 
 Interattivo: chiede pilota, team e l'eventuale pilota sostituito, poi aggiorna
 i WeekendParticipant dal round indicato in poi.
+
+The replaced driver's qualifying choices without results are deleted and the
+players get a notice to choose again. A team swap (two drivers exchanging
+teams) must be done with two moves without `replaces`, otherwise the
+qualifying choices of a driver who still runs get deleted.
 """
 
 from django.core.management.base import BaseCommand, CommandError

@@ -77,6 +77,7 @@ def weekend_detail(request, championship_id, weekend_id):
             "origin_query": _origin_query(request),
             "sessions": sessions,
             "player": player,
+            "choice_notices": pc.pending_choice_notices(player),
             "all_choices": weekend_page_links(
                 request, championship, weekend, player, sessions, _origin_query(request)
             ),

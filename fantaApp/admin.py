@@ -19,6 +19,7 @@ from .models import (
     PlayerQualifyingChoice,
     PlayerQualifyingMultiChoice,
     PlayerSprintQualifyingChoice,
+    PlayerChoiceNotice,
     PlayerRaceChoice,
     DriverStanding,
 )
@@ -168,6 +169,13 @@ class PlayerSprintQualifyingChoiceAdmin(admin.ModelAdmin):
         "qualifying",
     ]
     search_fields = ["player__player_name", "driver__first_name", "driver__last_name"]
+
+
+@admin.register(PlayerChoiceNotice)
+class PlayerChoiceNoticeAdmin(admin.ModelAdmin):
+    list_display = ("player", "qualifying", "removed_driver", "created_at")
+    list_filter = ("qualifying__weekend__season", "qualifying__weekend", "qualifying")
+    search_fields = ("player__player_name",)
 
 
 @admin.register(PlayerRaceChoice)
