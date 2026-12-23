@@ -40,5 +40,7 @@ frontend/dev_db.sqlite3
 docs/
 airflow/logs/
 airflow/auth/
-.claude/
+.claude/*
+!.claude/agents/
+!.claude/settings.json
 graphify-out/
