@@ -1,6 +1,18 @@
 import logging
 
-from fantaApp.models import Driver, Weekend, WeekendParticipant, Team
+from django.db import transaction
+
+from fantaApp.models import (
+    Driver,
+    PlayerChoiceNotice,
+    PlayerQualifyingChoice,
+    PlayerQualifyingMultiChoice,
+    PlayerSprintQualifyingChoice,
+    Team,
+    Weekend,
+    WeekendParticipant,
+)
+from fantaApp.services.helper import _event_has_started
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +54,7 @@ def sync_weekend_participants(*, season: int) -> int:
     return created_count
 
 
+@transaction.atomic
 def set_seat(
     *,
     season: int,
@@ -53,6 +66,8 @@ def set_seat(
     """Assegna a `driver` il sedile in `team` per tutti i weekend della stagione
     dal round `from_round` in poi (anche quelli gia' disputati).
     Se `replaces` e' indicato, quel pilota viene tolto dagli stessi weekend.
+    The replaced driver's choices for qualifyings not started yet are deleted and the players get a
+    PlayerChoiceNotice to choose again (_delete_qualifying_choices).
 
     Restituisce l'elenco delle modifiche, da stampare nel comando (utile col --dry-run).
     """
@@ -98,6 +113,8 @@ def set_seat(
             if deleted:
                 changes.append(f"R{weekend.round_number}: {replaces.short_name} removed")
 
+            _delete_qualifying_choices(weekend=weekend, replaces=replaces, changes=changes)
+
     # TO-CHANGE after new version, team will no longer exists
     driver.team = team
     driver.active = True
@@ -108,3 +125,38 @@ def set_seat(
         replaces.save(update_fields=["active"])
 
     return changes
+
+
+def _delete_qualifying_choices(*, weekend, replaces, changes) -> None:
+    """Delete the qualifying choices on `replaces`, who no longer runs the
+    weekend, and leave the player a notice to choose again. Qualifyings with
+    results are skipped: scored choices never change. Multi and sprint choices
+    lose only that driver's row, the other slots stay. Started qualifyings
+    (the player could not choose again) and cancelled Grands Prix are skipped too."""
+    if weekend.deleted_at is not None:
+        return
+    qualifyings = weekend.qualifyings.filter(qualifying_entries__isnull=True)
+    for qualifying in qualifyings:
+        qualifying.weekend = weekend
+        if _event_has_started(qualifying):
+            continue
+        player_ids = []
+        for model in (
+            PlayerQualifyingChoice,
+            PlayerQualifyingMultiChoice,
+            PlayerSprintQualifyingChoice,
+        ):
+            choices = model.objects.filter(qualifying=qualifying, driver=replaces)
+            player_ids += choices.values_list("player_id", flat=True)
+            choices.delete()
+        if not player_ids:
+            continue
+
+        for player_id in set(player_ids):
+            PlayerChoiceNotice.objects.get_or_create(
+                player_id=player_id, qualifying=qualifying, removed_driver=replaces
+            )
+        changes.append(
+            f"R{weekend.round_number} {qualifying.type} qualifying: "
+            f"{len(player_ids)} choices on {replaces.short_name} deleted"
+        )

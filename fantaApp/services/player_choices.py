@@ -7,10 +7,13 @@ from collections import Counter
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
 
 from ..models import (
     ChampionshipPlayer,
     Driver,
+    PlayerChoiceNotice,
     PlayerQualifyingChoice,
     PlayerQualifyingMultiChoice,
     PlayerQualifyingPenalty,
@@ -273,6 +276,44 @@ def choose_regular_race_drivers(*, player, race, drivers, pupillo_driver):
 
 
 # ============================================================================
+# Qualifying choices deleted by set_seat
+# ============================================================================
+
+
+def pending_choice_notices(player):
+    """Qualifying choices of the player deleted by set_seat, while the player
+    can still choose again: qualifying not started (start time as in
+    helper.event_start), no results, Grand Prix not cancelled."""
+    if player is None:
+        return []
+    now = timezone.now()
+
+    def starts_later(field):
+        field = f"qualifying__weekend__{field}"
+        return Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__gt": now})
+
+    sprint = Q(qualifying__type="sprint")
+    not_started = (sprint & starts_later("sprint_qualifying_start")) | (
+        ~sprint & starts_later("qualifying_start")
+    )
+    return list(
+        PlayerChoiceNotice.objects.filter(
+            not_started,
+            player=player,
+            qualifying__qualifying_entries__isnull=True,
+            qualifying__weekend__deleted_at__isnull=True,
+        )
+        .select_related("removed_driver", "qualifying__weekend")
+        .order_by("qualifying__weekend__round_number", "-qualifying__type")
+    )
+
+
+def _clear_choice_notices(*, player, qualifying) -> None:
+    """A new choice answers the notice: the banner goes away."""
+    PlayerChoiceNotice.objects.filter(player=player, qualifying=qualifying).delete()
+
+
+# ============================================================================
 # Scelta pilota qualifica sprint
 # ============================================================================
 
@@ -297,6 +338,12 @@ def choose_sprint_quali_driver(*, player, qualifying, driver, slot):
         selection_slot=slot,
         defaults={"driver": driver},
     )
+    # The page saves one slot at a time: the notice stays until all are filled
+    filled = PlayerSprintQualifyingChoice.objects.filter(
+        player=player, qualifying=qualifying
+    ).count()
+    if filled == len(PlayerSprintQualifyingChoice.SELECTION_SLOTS):
+        _clear_choice_notices(player=player, qualifying=qualifying)
 
 
 # ============================================================================
@@ -433,6 +480,7 @@ def choose_regular_quali_driver(*, player, qualifying, driver):
         qualifying=qualifying,
         defaults={"driver": driver},
     )
+    _clear_choice_notices(player=player, qualifying=qualifying)
 
 
 # ============================================================================
@@ -472,3 +520,4 @@ def choose_regular_quali_multi_choices(*, player, qualifying, selections_by_slot
     ).delete()
 
     PlayerQualifyingMultiChoice.objects.bulk_create(rows_to_create)
+    _clear_choice_notices(player=player, qualifying=qualifying)

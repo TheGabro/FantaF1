@@ -1,0 +1,18 @@
+{% comment %}
+  Scelte di qualifica cancellate da set_seat: il pilota non corre più quel
+  weekend. Restano finché il giocatore non sceglie di nuovo o arrivano i
+  risultati della qualifica.
+  Richiede in context: championship, choice_notices; opzionale origin_query.
+{% endcomment %}
+{% for notice in choice_notices %}
+  {% with qualifying=notice.qualifying weekend=notice.qualifying.weekend %}
+    <div class="card-pad mb-5 border-warn/40" role="status">
+      <p class="font-bold text-warn">Scelta da rifare</p>
+      <p class="mt-1 text-muted">
+        {{ notice.removed_driver.first_name }} {{ notice.removed_driver.last_name }} non corre nel weekend di {{ weekend.event_name }}:
+        la tua scelta per la {% if qualifying.type == "sprint" %}qualifica sprint{% else %}qualifica{% endif %} è stata cancellata. Rifalla prima del via.
+      </p>
+      <a href="{% if qualifying.type == "sprint" %}{% url 'sprint_race_qualifying_choice' championship.id weekend.id qualifying.id %}{% else %}{% url 'race_qualifying_choice' championship.id weekend.id qualifying.id %}{% endif %}{{ origin_query }}" class="btn-secondary mt-3">Rifai la scelta</a>
+    </div>
+  {% endwith %}
+{% endfor %}
