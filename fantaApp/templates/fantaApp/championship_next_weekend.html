@@ -11,6 +11,7 @@
 
 {% block section_content %}
 {% include "fantaApp/_championship_credits.html" %}
+{% include "fantaApp/_choice_notices.html" with origin_query="?from=play" %}
 
 {% if next_weekend %}
   <section class="card mb-6">

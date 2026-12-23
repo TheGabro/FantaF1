@@ -51,4 +51,6 @@ I log con gli indirizzi IP durano al massimo 30 giorni, come promette la pagina 
 sudo mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nMaxFileSec=1day\nMaxRetentionSec=29day\n' | sudo tee /etc/systemd/journald.conf.d/retention.conf
 sudo systemctl restart systemd-journald
+# rsyslog tiene una sua copia: 3 file settimanali più quello in corso fanno 28 giorni (erano 35)
+sudo sed -i 's/rotate 4/rotate 3/' /etc/logrotate.d/rsyslog
 ```

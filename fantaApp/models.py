@@ -478,6 +478,20 @@ class PlayerSprintQualifyingChoice(AbstractPlayerChoice):
         unique_together = [("player", "qualifying", "selection_slot")]
 
 
+class PlayerChoiceNotice(models.Model):
+    """A qualifying choice of the player deleted by set_seat: `removed_driver`
+    does not run that weekend anymore. Shown as a banner until the player
+    chooses again or the qualifying has results."""
+
+    player = models.ForeignKey(ChampionshipPlayer, on_delete=models.CASCADE)
+    qualifying = models.ForeignKey(Qualifying, on_delete=models.CASCADE)
+    removed_driver = models.ForeignKey(Driver, on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("player", "qualifying", "removed_driver")
+
+
 class PlayerRaceChoice(AbstractPlayerChoice):
     race = models.ForeignKey(Race, on_delete=models.CASCADE)
     spent_amount = models.PositiveIntegerField()
