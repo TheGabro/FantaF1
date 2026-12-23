@@ -4,6 +4,8 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-23
+
 ### Added
 - Configurazione di Claude Code nella repo: `CLAUDE.md` con comandi, convenzioni e flusso di lavoro; subagent in `.claude/agents/` (`django-dev`, `airflow-dev`, `test-runner`, `code-reviewer`); `.claude/settings.json` con i permessi che bloccano i comandi che scrivono sul database, la lettura dei `.env`, commit e push senza conferma, e la sandbox, che rende illeggibili i `.env` e blocca le connessioni dirette al database.
 - `FantaF1/test_settings.py` non dipende più dal `.env`: chiave fissa e niente redirect HTTPS, così i test passano anche senza `.env` leggibile.
@@ -171,7 +173,8 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ### Added
 - Prima versione funzionante con le funzionalità base.
 
-[Unreleased]: https://github.com/TheGabro/FantaF1/compare/v0.5.0...develop
+[Unreleased]: https://github.com/TheGabro/FantaF1/compare/v1.0.0...develop
+[1.0.0]: https://github.com/TheGabro/FantaF1/compare/v0.5.0...v1.0.0
 [0.5.0]: https://github.com/TheGabro/FantaF1/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/TheGabro/FantaF1/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/TheGabro/FantaF1/compare/v0.3.1...v0.4.0
