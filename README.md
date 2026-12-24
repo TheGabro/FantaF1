@@ -31,9 +31,9 @@ docker compose up -d --build
 cd airflow && docker compose up -d --build
 ```
 
-Di solito non si fa a mano: il workflow `Deploy` (`.github/workflows/deploy.yml`) si avvia da GitHub o con
-`gh workflow run deploy.yml -f env=dev` (`prod` per la produzione) e lancia via ssh `deploy/release.sh`, che fa
-questi passi e controlla che sito e Airflow ripartano. Si ferma se il checkout ha modifiche locali e non torna mai
+Di solito non si fa a mano: il workflow `Deploy` (`.github/workflows/deploy.yml`) aggiorna dev da solo a ogni push
+su `develop`; prod si avvia da GitHub (Actions → Deploy → Run workflow) o con `gh workflow run deploy.yml -f env=prod`
+e aspetta l'approvazione. Il workflow lancia via ssh `deploy/release.sh`, che fa questi passi e controlla che sito e Airflow ripartano. Si ferma se il checkout ha modifiche locali e non torna mai
 indietro da solo: in caso di errore il log riporta lo SHA precedente.
 
 ### Preparare il workflow di rilascio
@@ -49,7 +49,8 @@ Una volta sola.
    la tua approvazione.
 4. La porta 22 della VM deve accettare connessioni dai runner di GitHub, che non hanno IP fissi (Security List di
    Oracle e firewall della VM).
-5. Il workflow si può avviare solo quando `deploy.yml` è su `main`, cioè dal primo rilascio che lo contiene.
+5. Dev si aggiorna dal primo push su `develop` che contiene `deploy.yml`; l'avvio a mano (prod) funziona solo
+   quando `deploy.yml` è su `main`, cioè dal primo rilascio che lo contiene.
 
 ### Preparare la VM
 
