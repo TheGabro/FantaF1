@@ -31,6 +31,27 @@ docker compose up -d --build
 cd airflow && docker compose up -d --build
 ```
 
+Di solito non si fa a mano: il workflow `Deploy` (`.github/workflows/deploy.yml`) aggiorna dev da solo a ogni push
+su `develop`; prod si avvia da GitHub (Actions → Deploy → Run workflow) o con `gh workflow run deploy.yml -f env=prod`
+e aspetta l'approvazione. Il workflow lancia via ssh `deploy/release.sh`, che fa questi passi e controlla che sito e Airflow ripartano. Si ferma se il checkout ha modifiche locali e non torna mai
+indietro da solo: in caso di errore il log riporta lo SHA precedente.
+
+### Preparare il workflow di rilascio
+
+Una volta sola.
+
+1. Chiave dedicata, sul Mac: `ssh-keygen -t ed25519 -N '' -C fantaf1-deploy -f ~/.ssh/fantaf1_deploy`. La parte
+   pubblica si aggiunge sulla VM a `~/.ssh/authorized_keys` dell'utente che possiede i checkout.
+2. Secret del repository (Settings → Secrets and variables → Actions): `VM_SSH_KEY` (contenuto di
+   `~/.ssh/fantaf1_deploy`), `VM_HOST` (IP pubblico della VM), `VM_USER` e `VM_KNOWN_HOSTS` (output di
+   `ssh-keyscan -t ed25519 <IP>`, da confrontare con `ssh-keygen -F <IP>` in locale).
+3. Environment `production` (Settings → Environments) con te tra i *Required reviewers*: la run di prod aspetta
+   la tua approvazione.
+4. La porta 22 della VM deve accettare connessioni dai runner di GitHub, che non hanno IP fissi (Security List di
+   Oracle e firewall della VM).
+5. Dev si aggiorna dal primo push su `develop` che contiene `deploy.yml`; l'avvio a mano (prod) funziona solo
+   quando `deploy.yml` è su `main`, cioè dal primo rilascio che lo contiene.
+
 ### Preparare la VM
 
 Una volta sola. Caddy si installa dal [repository ufficiale](https://caddyserver.com/docs/install#debian-ubuntu-raspbian);

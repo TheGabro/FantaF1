@@ -1,0 +1,48 @@
+# Releases dev (develop) or prod (main) on the Oracle VM.
+# Dev runs on every push to develop; prod only by hand (Actions tab or `gh workflow run deploy.yml
+# -f env=prod`) and waits for approval on the `production` environment. The script it runs is deploy/release.sh.
+name: Deploy
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment to release
+        type: choice
+        options: [dev, prod]
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.env || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.env == 'prod' && 'production' || 'development' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.env == 'prod' && 'main' || 'develop' }}
+          sparse-checkout: deploy
+
+      - name: Release on the VM
+        env:
+          DEPLOY_ENV: ${{ inputs.env || 'dev' }}
+          SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          TARGET: ${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          if [ "$DEPLOY_ENV" = prod ]; then set -- FantaF1 main 8000; else set -- FantaF1-dev develop 8001; fi
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes "$TARGET" \
+            bash -s -- "$@" < deploy/release.sh
