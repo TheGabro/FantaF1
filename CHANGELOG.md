@@ -10,6 +10,9 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 - `FantaF1/test_settings.py` non dipende più dal `.env`: chiave fissa e niente redirect HTTPS, così i test passano anche senza `.env` leggibile.
 - `set_seat` con un pilota sostituito cancella le scelte di qualifica fatte su di lui (singola, multipla e Sprint) nelle qualifiche non ancora iniziate; le altre e quelle dei Gran Premi cancellati restano. Il giocatore trova un avviso nella pagina del weekend e in «Prossimo weekend», con il link per rifare la scelta; l'avviso sparisce quando sceglie di nuovo (nella Sprint quando ha riempito tutti e tre gli slot) o al via della qualifica (`PlayerChoiceNotice`, migrazione 0061). Uno scambio di sedili tra due piloti va fatto con due spostamenti senza sostituito.
 
+### Changed
+- Claude Code: i comandi che scrivono sul database passano da vietati a «con conferma», da usare solo nella sessione dedicata con il sandbox spento; `migrate`, `rollback_event` e `flush` restano vietati.
+
 ## [0.5.0] - 2026-12-17
 
 ### Removed
