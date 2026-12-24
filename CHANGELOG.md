@@ -6,12 +6,16 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 
 ### Added
 - Workflow GitHub `deploy.yml` con lo script `deploy/release.sh`: aggiorna dev sulla VM a ogni push su `develop`, rilascia prod su richiesta con approvazione, e controlla che sito e Airflow ripartano.
-- Configurazione di Claude Code nella repo: `CLAUDE.md` con comandi, convenzioni e flusso di lavoro; subagent in `.claude/agents/` (`django-dev`, `airflow-dev`, `test-runner`, `code-reviewer`); `.claude/settings.json` con i permessi che bloccano i comandi che scrivono sul database, la lettura dei `.env`, commit e push senza conferma, e la sandbox, che rende illeggibili i `.env` e blocca le connessioni dirette al database.
-- `FantaF1/test_settings.py` non dipende più dal `.env`: chiave fissa e niente redirect HTTPS, così i test passano anche senza `.env` leggibile.
-- `set_seat` con un pilota sostituito cancella le scelte di qualifica fatte su di lui (singola, multipla e Sprint) nelle qualifiche non ancora iniziate; le altre e quelle dei Gran Premi cancellati restano. Il giocatore trova un avviso nella pagina del weekend e in «Prossimo weekend», con il link per rifare la scelta; l'avviso sparisce quando sceglie di nuovo (nella Sprint quando ha riempito tutti e tre gli slot) o al via della qualifica (`PlayerChoiceNotice`, migrazione 0061). Uno scambio di sedili tra due piloti va fatto con due spostamenti senza sostituito.
 
 ### Changed
 - Claude Code: i comandi che scrivono sul database passano da vietati a «con conferma», da usare solo nella sessione dedicata con il sandbox spento; `migrate`, `rollback_event` e `flush` restano vietati.
+
+## [1.0.0] - 2026-12-23
+
+### Added
+- Configurazione di Claude Code nella repo: `CLAUDE.md` con comandi, convenzioni e flusso di lavoro; subagent in `.claude/agents/` (`django-dev`, `airflow-dev`, `test-runner`, `code-reviewer`); `.claude/settings.json` con i permessi che bloccano i comandi che scrivono sul database, la lettura dei `.env`, commit e push senza conferma, e la sandbox, che rende illeggibili i `.env` e blocca le connessioni dirette al database.
+- `FantaF1/test_settings.py` non dipende più dal `.env`: chiave fissa e niente redirect HTTPS, così i test passano anche senza `.env` leggibile.
+- `set_seat` con un pilota sostituito cancella le scelte di qualifica fatte su di lui (singola, multipla e Sprint) nelle qualifiche non ancora iniziate; le altre e quelle dei Gran Premi cancellati restano. Il giocatore trova un avviso nella pagina del weekend e in «Prossimo weekend», con il link per rifare la scelta; l'avviso sparisce quando sceglie di nuovo (nella Sprint quando ha riempito tutti e tre gli slot) o al via della qualifica (`PlayerChoiceNotice`, migrazione 0061). Uno scambio di sedili tra due piloti va fatto con due spostamenti senza sostituito.
 
 ## [0.5.0] - 2026-12-17
 
@@ -175,7 +179,8 @@ Tutte le modifiche rilevanti del progetto. Formato basato su [Keep a Changelog](
 ### Added
 - Prima versione funzionante con le funzionalità base.
 
-[Unreleased]: https://github.com/TheGabro/FantaF1/compare/v0.5.0...develop
+[Unreleased]: https://github.com/TheGabro/FantaF1/compare/v1.0.0...develop
+[1.0.0]: https://github.com/TheGabro/FantaF1/compare/v0.5.0...v1.0.0
 [0.5.0]: https://github.com/TheGabro/FantaF1/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/TheGabro/FantaF1/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/TheGabro/FantaF1/compare/v0.3.1...v0.4.0
