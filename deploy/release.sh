@@ -32,14 +32,16 @@ echo "::group::Site build"
 docker compose up -d --build
 echo "::endgroup::"
 # Migrations run at container start, so the site can take a while to answer.
+# Any 2xx-4xx counts: on 127.0.0.1 Django answers 400 (host not in ALLOWED_HOSTS), which still proves
+# the app booted; 5xx or no answer means it did not.
 code=000
 for _ in $(seq 36); do
   code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/" 2>/dev/null || true)
-  case $code in 200|302) break ;; esac
+  case $code in [234]??) break ;; esac
   sleep 5
 done
 case $code in
-  200|302) echo "Site: HTTP $code" ;;
+  [234]??) echo "Site: HTTP $code" ;;
   *)
     echo "::error::Site not answering on port $port (HTTP $code). Previous SHA: $before"
     docker compose ps -a
