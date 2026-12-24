@@ -48,7 +48,7 @@ sempre una volta prima della PR. Il CSS Tailwind (`frontend/build.ps1`) si compi
 4. Le correzioni tornano all'agent che ha implementato, con i problemi riportati da test e review.
 5. La conversazione principale aggiorna `[Unreleased]` in `CHANGELOG.md`.
 
-I rilasci sulla VM li avvia l'utente dal workflow GitHub `deploy.yml`, prima dev e poi prod: Claude non fa deploy.
+Il workflow GitHub `deploy.yml` aggiorna dev sulla VM a ogni push su `develop`; prod lo avvia l'utente: Claude non fa deploy.
 In parallelo solo task che non toccano gli stessi file. Le modifiche piccole si fanno direttamente, senza subagent.
 Gli agent si lanciano in primo piano: in background le richieste di permesso vengono rifiutate.
 
