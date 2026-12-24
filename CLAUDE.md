@@ -56,11 +56,16 @@ Gli agent si lanciano in primo piano: in background le richieste di permesso ven
 
 - Si parte sempre da `develop`, su un branch dedicato.
 - Niente commit, push, merge o deploy senza conferma dell'utente.
-- Niente `migrate`, `rollback_event` o altri comandi che scrivono dati fuori dall'ambiente locale; niente Airflow o
-  `docker compose` in locale (il `.env` può puntare a Neon).
+- Niente `migrate`, `rollback_event` o `flush` su Neon: le migrazioni le applica il deploy. Niente Airflow o
+  `docker compose` in locale.
+- Scritture su Neon (comandi `manage.py` che scrivono, `shell -c`, `psql`) solo nella sessione per il database,
+  lanciata dall'utente con `claude --settings '{"sandbox":{"enabled":false}}' --permission-mode default`: un comando
+  per volta, ognuno confermato dall'utente. Il `.env` locale punta al Neon **dev**; prod solo se l'utente lo chiede
+  esplicitamente, e prima l'utente crea un branch di backup su Neon.
 - Non leggere né stampare il contenuto dei file `.env`.
 
-`.claude/settings.json` fa rispettare questi limiti: `deny` sui comandi che scrivono sul database e sui `.env`,
-`ask` su commit/push/PR/ssh, e sandbox: i `.env` sono illeggibili anche dai comandi Bash e le connessioni dirette
-(come quella Postgres verso Neon) sono bloccate; passa solo HTTP(S) dal proxy, GitHub e PyPI senza domande.
+`.claude/settings.json` fa rispettare questi limiti: `deny` sui comandi irreversibili e sui `.env`, `ask` sui comandi
+che scrivono sul database e su commit/push/PR/ssh, e sandbox: nelle sessioni normali i `.env` sono illeggibili anche
+dai comandi Bash e le connessioni dirette (come quella Postgres verso Neon) sono bloccate; passa solo HTTP(S) dal
+proxy, GitHub e PyPI senza domande.
 `FantaF1/test_settings.py` non dipende dal `.env`, quindi i test girano anche dentro la sandbox.
